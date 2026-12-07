@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import time
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 from fastapi.responses import Response
 
+from backend import cache
 from backend.pdf import build_pdf
 from backend.utils import format_inr, day_end, day_start, money, now_str, pct_change, pretty_day, range_bounds
 
@@ -79,16 +81,24 @@ def visible_product(row: dict, role: str) -> dict:
 
 
 async def business_today(db) -> date:
+    """Today, or the newest sale day when the books have nothing this year (demo data).
+
+    Called by almost every endpoint, so it is cached and the lookups read one row each.
+    """
     real = datetime.now().date()
+    key = ("business_today", real.isoformat())
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
     row = await db.query_one(
-        "SELECT COUNT(*) AS c FROM sales WHERE sold_at >= ?",
+        "SELECT 1 AS c FROM sales WHERE sold_at >= ? LIMIT 1",
         (f"{real.year}-01-01 00:00:00",),
     )
-    if row and row["c"]:
-        return real
-    row = await db.query_one("SELECT MAX(substr(sold_at, 1, 10)) AS m FROM sales")
+    if row:
+        return cache.put(key, real, 300)
+    row = await db.query_one("SELECT substr(sold_at, 1, 10) AS m FROM sales ORDER BY sold_at DESC LIMIT 1")
     if row and row["m"]:
-        return datetime.strptime(row["m"], "%Y-%m-%d").date()
+        return cache.put(key, datetime.strptime(row["m"], "%Y-%m-%d").date(), 300)
     return real
 
 
@@ -181,16 +191,9 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
         )
         return row or {}
 
-    async def cogs_kpis():
-        row = await db.query_one(
-            "SELECT "
-            "COALESCE(SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END), 0) AS now, "
-            "COALESCE(SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END), 0) AS prev "
-            "FROM sale_items si JOIN sales s ON s.id = si.sale_id "
-            "WHERE s.sold_at >= ? AND s.sold_at <= ?" + sales_extra,
-            [t0, t1, p0, p1, earliest, latest, *sales_params],
-        )
-        return row or {}
+    async def item_rollup():
+        """One pass over the sale lines in both periods: cost of goods and the top sellers."""
+        return await _item_rollup(db, bounds, store_id)
 
     async def return_cogs_kpis():
         row = await db.query_one(
@@ -233,10 +236,9 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
         expense_row,
         sret_row,
         pret_row,
-        cogs_row,
+        rollup,
         ret_cogs_row,
         chart,
-        top,
         low,
         recent,
         overview,
@@ -250,10 +252,9 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
         expense_kpis(),
         sale_return_kpis(),
         purchase_return_kpis(),
-        cogs_kpis(),
+        item_rollup(),
         return_cogs_kpis(),
         _chart(db, bounds, store_id),
-        _top_selling(db, start, end, prev_start, prev_end, store_id),
         low_stock(),
         _recent_sales(db, store_id),
         _customer_overview(db, start, end, prev_start, prev_end, store_id),
@@ -270,6 +271,7 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
     exp_now, exp_prev = float(expense_row.get("now") or 0), float(expense_row.get("prev") or 0)
     sret_now, sret_prev = float(sret_row.get("now") or 0), float(sret_row.get("prev") or 0)
     pret_now, pret_prev = float(pret_row.get("now") or 0), float(pret_row.get("prev") or 0)
+    cogs_row, top = rollup
     profit_now = money(
         float(sales_row.get("net_now") or 0)
         - float(sret_row.get("net_now") or 0)
@@ -420,54 +422,71 @@ async def _chart(db, bounds, store_id):
     return {"labels": labels, "sales": sales, "purchase": purchase}
 
 
-async def _top_selling(db, start, end, prev_start, prev_end, store_id):
+async def _item_rollup(db, bounds, store_id):
+    """Per-product totals for this period and the previous one from a single scan of sale lines.
+
+    Returns ({"now": cogs, "prev": cogs}, top_five). Sales is the outer table so the sold_at
+    index selects the rows; names are looked up for the five winners only.
+    """
     extra, params = _store(store_id, "s.store_id")
-
-    async def pull(a, b):
-        rows = await db.query(
-            "SELECT p.id, p.name, p.sku, c.name AS category, SUM(si.qty) AS qty, SUM(si.total) AS revenue "
-            "FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products p ON p.id = si.product_id "
-            "LEFT JOIN categories c ON c.id = p.category_id "
-            "WHERE s.sold_at >= ? AND s.sold_at <= ?" + extra + " GROUP BY p.id ORDER BY qty DESC LIMIT 5",
-            [day_start(a), day_end(b), *params],
+    t0, t1 = day_start(bounds["start"]), day_end(bounds["end"])
+    p0, p1 = day_start(bounds["prev_start"]), day_end(bounds["prev_end"])
+    rows = await db.query(
+        "SELECT si.product_id AS id, "
+        "SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.qty ELSE 0 END) AS qty_now, "
+        "SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.qty ELSE 0 END) AS qty_prev, "
+        "SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.total ELSE 0 END) AS revenue_now, "
+        "SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END) AS cogs_now, "
+        "SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END) AS cogs_prev "
+        "FROM sales s CROSS JOIN sale_items si ON si.sale_id = s.id "
+        "WHERE s.sold_at >= ? AND s.sold_at <= ?" + extra + " GROUP BY si.product_id",
+        [t0, t1, p0, p1, t0, t1, t0, t1, p0, p1, min(t0, p0), max(t1, p1), *params],
+    )
+    cogs = {
+        "now": sum(float(row["cogs_now"] or 0) for row in rows),
+        "prev": sum(float(row["cogs_prev"] or 0) for row in rows),
+    }
+    winners = sorted((row for row in rows if float(row["qty_now"] or 0) > 0), key=lambda row: (-float(row["qty_now"]), row["id"]))[:5]
+    if not winners:
+        return cogs, []
+    marks = ",".join("?" for _ in winners)
+    info = {
+        row["id"]: row
+        for row in await db.query(
+            "SELECT p.id, p.name, p.sku, c.name AS category FROM products p "
+            f"LEFT JOIN categories c ON c.id = p.category_id WHERE p.id IN ({marks})",
+            [row["id"] for row in winners],
         )
-        return rows
-
-    current, previous_rows = await asyncio.gather(pull(start, end), db.query(
-        "SELECT p.id, SUM(si.qty) AS qty FROM sale_items si JOIN sales s ON s.id = si.sale_id "
-        "JOIN products p ON p.id = si.product_id WHERE s.sold_at >= ? AND s.sold_at <= ?"
-        + extra
-        + " GROUP BY p.id",
-        [day_start(prev_start), day_end(prev_end), *params],
-    ))
-    previous = {row["id"]: float(row["qty"]) for row in previous_rows}
+    }
     items = []
-    for row in current:
-        qty = float(row["qty"] or 0)
+    for row in winners:
+        meta = info.get(row["id"], {})
+        qty = float(row["qty_now"] or 0)
         items.append(
             {
                 "id": row["id"],
-                "name": row["name"],
-                "sku": row["sku"],
-                "category": row["category"],
+                "name": meta.get("name"),
+                "sku": meta.get("sku"),
+                "category": meta.get("category"),
                 "qty": qty,
-                "revenue": money(row["revenue"] or 0),
-                "change": pct_change(qty, previous.get(row["id"], 0)),
+                "revenue": money(row["revenue_now"] or 0),
+                "change": pct_change(qty, float(row["qty_prev"] or 0)),
             }
         )
-    return items
+    return cogs, items
 
 
 async def _recent_sales(db, store_id):
     extra, params = _store(store_id, "s.store_id")
+    # Newest five sales through the sold_at index; the first item's name and category come from
+    # two small lookups per sale instead of grouping every sale line in the table.
     rows = await db.query(
         "SELECT s.id, s.reference, s.total, s.sold_at, s.status, s.payment_method, "
-        "MIN(p.name) AS product_name, MIN(c.name) AS category "
-        "FROM sales s "
-        "LEFT JOIN sale_items si ON si.sale_id = s.id "
-        "LEFT JOIN products p ON p.id = si.product_id "
-        "LEFT JOIN categories c ON c.id = p.category_id "
-        "WHERE 1 = 1" + extra + " GROUP BY s.id ORDER BY s.sold_at DESC, s.id DESC LIMIT 5",
+        "(SELECT p.name FROM sale_items si JOIN products p ON p.id = si.product_id "
+        " WHERE si.sale_id = s.id ORDER BY si.id LIMIT 1) AS product_name, "
+        "(SELECT c.name FROM sale_items si JOIN products p ON p.id = si.product_id "
+        " JOIN categories c ON c.id = p.category_id WHERE si.sale_id = s.id ORDER BY si.id LIMIT 1) AS category "
+        "FROM sales s WHERE 1 = 1" + extra + " ORDER BY s.sold_at DESC, s.id DESC LIMIT 5",
         params,
     )
     return [dict(row) for row in rows]
@@ -605,7 +624,7 @@ async def _build_report(db, kind: str, start: date, end: date, store_id, setting
     extra, params = _store(store_id, "s.store_id")
     sold = await db.query(
         "SELECT si.product_id, p.name, p.sku, si.qty, si.cost, si.total, s.subtotal AS sale_subtotal, s.discount_amount "
-        "FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products p ON p.id = si.product_id "
+        "FROM sales s CROSS JOIN sale_items si ON si.sale_id = s.id JOIN products p ON p.id = si.product_id "
         "WHERE s.sold_at >= ? AND s.sold_at <= ?" + extra,
         [day_start(start), day_end(end), *params],
     )

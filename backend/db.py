@@ -6,6 +6,8 @@ import os
 import sqlite3
 from pathlib import Path
 
+from backend import cache
+
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "database" / "schema.sql"
 SEED_PATH = ROOT / "database" / "seed.sql"
@@ -63,6 +65,10 @@ def init_sqlite() -> None:
     conn.close()
 
 
+def _is_write(sql: str) -> bool:
+    return sql.lstrip()[:6].upper() in ("INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "ALTER ", "DROP T")
+
+
 def to_py(value):
     if hasattr(value, "to_py"):
         return value.to_py()
@@ -92,6 +98,8 @@ class SqliteDatabase:
         self.conn.close()
 
     async def query(self, sql: str, params=()):
+        if _is_write(sql):
+            cache.clear()
         cur = self.conn.execute(sql, params)
         return [dict(row) for row in cur.fetchall()]
 
@@ -100,6 +108,7 @@ class SqliteDatabase:
         return rows[0] if rows else None
 
     async def execute(self, sql: str, params=()) -> int:
+        cache.clear()
         cur = self.conn.execute(sql, params)
         return cur.rowcount if cur.rowcount is not None else 0
 
@@ -140,6 +149,8 @@ class D1Database:
         return stmt
 
     async def query(self, sql: str, params=()):
+        if _is_write(sql):
+            cache.clear()
         result = await self._stmt(sql, params).all()
         rows = to_py(getattr(result, "results", None)) or []
         return [dict(row) for row in rows]
@@ -149,6 +160,7 @@ class D1Database:
         return rows[0] if rows else None
 
     async def execute(self, sql: str, params=()) -> int:
+        cache.clear()
         result = await self._stmt(sql, params).run()
         meta = to_py(getattr(result, "meta", None)) or {}
         if isinstance(meta, dict):

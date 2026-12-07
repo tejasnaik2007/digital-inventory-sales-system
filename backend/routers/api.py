@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from backend import cache
 from backend.google_auth import GoogleAuthError, admin_emails, google_client_id, verify_google_credential
 from backend.deps import current_user, get_db, require_roles, secret_key
 from backend.security import create_token, hash_password, verify_password
@@ -306,21 +307,33 @@ async def me(user=Depends(current_user)):
     return public_user(user)
 
 
+def browser_cache(response: Response, seconds: int = 60):
+    """Let the browser reuse a read-heavy response for a minute (per sign-in token)."""
+    response.headers["Cache-Control"] = f"private, max-age={seconds}"
+    response.headers["Vary"] = "Authorization"
+
+
 @router.get("/bootstrap")
-async def bootstrap(user=Depends(current_user), db=Depends(get_db)):
-    today = (await business_today(db)).isoformat()
-    low = await scalar(db, "SELECT COUNT(*) FROM products WHERE active = 1 AND min_stock > 0 AND stock <= min_stock")
-    expired = await scalar(
-        db,
-        "SELECT COUNT(*) FROM products WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date < ?",
-        (today,),
-    )
-    return {
-        "user": public_user(user),
-        "settings": await load_settings(db),
-        "stores": await db.query("SELECT * FROM stores WHERE active = 1 ORDER BY id"),
-        "alerts": {"low": int(low), "expired": int(expired)},
-    }
+async def bootstrap(response: Response, user=Depends(current_user), db=Depends(get_db)):
+    shared = cache.get(("bootstrap",))
+    if shared is None:
+        today = (await business_today(db)).isoformat()
+        low = await scalar(db, "SELECT COUNT(*) FROM products WHERE active = 1 AND min_stock > 0 AND stock <= min_stock")
+        expired = await scalar(
+            db,
+            "SELECT COUNT(*) FROM products WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date < ?",
+            (today,),
+        )
+        shared = cache.put(
+            ("bootstrap",),
+            {
+                "settings": await load_settings(db),
+                "stores": await db.query("SELECT * FROM stores WHERE active = 1 ORDER BY id"),
+                "alerts": {"low": int(low), "expired": int(expired)},
+            },
+        )
+    browser_cache(response, 30)
+    return {"user": public_user(user), **shared}
 
 
 @router.get("/stores")
@@ -367,9 +380,16 @@ async def search(q: str = "", user=Depends(current_user), db=Depends(get_db)):
 
 
 @router.get("/dashboard")
-async def dashboard(range: str = "1y", store_id: int | None = None, user=Depends(current_user), db=Depends(get_db)):
-    today = await business_today(db)
-    return await build_dashboard(db, range, store_id, today)
+async def dashboard(
+    response: Response, range: str = "1y", store_id: int | None = None, user=Depends(current_user), db=Depends(get_db)
+):
+    key = ("dashboard", range, store_id)
+    data = cache.get(key)
+    if data is None:
+        today = await business_today(db)
+        data = cache.put(key, await build_dashboard(db, range, store_id, today))
+    browser_cache(response)
+    return data
 
 
 @router.get("/products")
@@ -803,7 +823,9 @@ async def list_purchases(q: str = "", page: int = 1, page_size: int = 20, user=D
     total = int(
         await scalar(
             db,
-            f"SELECT COUNT(*) FROM purchases p LEFT JOIN suppliers su ON su.id = p.supplier_id WHERE {where}",
+            "SELECT COUNT(*) FROM purchases p"
+            + (" LEFT JOIN suppliers su ON su.id = p.supplier_id" if q.strip() else "")
+            + f" WHERE {where}",
             params,
         )
     )
@@ -896,7 +918,9 @@ async def list_sales(q: str = "", page: int = 1, page_size: int = 20, user=Depen
     total = int(
         await scalar(
             db,
-            f"SELECT COUNT(*) FROM sales s LEFT JOIN customers cu ON cu.id = s.customer_id WHERE {where}",
+            "SELECT COUNT(*) FROM sales s"
+            + (" LEFT JOIN customers cu ON cu.id = s.customer_id" if q.strip() else "")
+            + f" WHERE {where}",
             params,
         )
     )
@@ -1348,6 +1372,7 @@ async def export_report(
 
 @router.get("/reports/{kind}")
 async def read_report(
+    response: Response,
     kind: str,
     start: str | None = None,
     end: str | None = None,
@@ -1355,7 +1380,12 @@ async def read_report(
     user=Depends(require_roles(*MANAGERS)),
     db=Depends(get_db),
 ):
-    return await _report(db, kind, start, end, store_id)
+    key = ("report", kind, start, end, store_id)
+    data = cache.get(key)
+    if data is None:
+        data = cache.put(key, await _report(db, kind, start, end, store_id))
+    browser_cache(response)
+    return data
 
 
 async def _report(db, kind: str, start: str | None, end: str | None, store_id):

@@ -21,11 +21,8 @@ _Base = asgi.entrypoint(app)
 
 
 class Default(_Base):
-    """Same ASGI app, plus a cron tick that keeps the isolate and D1 warm."""
+    """Same ASGI app, plus a cron tick that keeps the isolate warm (no D1 reads)."""
 
     async def scheduled(self, controller, env, ctx):
-        try:
-            if getattr(env, "DB", None) is not None:
-                await env.DB.prepare("SELECT 1").first()
-        except Exception:
-            pass
+        # Keeps the isolate warm. It deliberately does not touch D1: reads cost quota.
+        return None

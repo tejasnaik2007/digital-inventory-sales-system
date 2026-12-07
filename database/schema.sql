@@ -244,3 +244,5 @@ CREATE INDEX IF NOT EXISTS idx_products_expiry ON products(active, expiry_date);
 CREATE INDEX IF NOT EXISTS idx_products_low ON products(active, min_stock, stock);
 CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id);
 CREATE INDEX IF NOT EXISTS idx_sales_status_sold ON sales(status, sold_at);
+CREATE INDEX IF NOT EXISTS idx_sale_items_cover ON sale_items(sale_id, product_id, qty, cost, total);
+CREATE INDEX IF NOT EXISTS idx_sale_return_items_return ON sale_return_items(return_id);
