@@ -1,8 +1,9 @@
-import { api } from "../api.js";
-import { state } from "../state.js";
-import { badge, bindFormValidation, confirmBox, esc, fieldHtml, loadScript, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js";
+import { api } from "../api.js?v=4";
+import { state } from "../state.js?v=4";
+import { badge, bindFormValidation, confirmBox, esc, fieldHtml, loadScript, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js?v=4";
 
 export async function renderCatalog(root, kind, options = {}) {
+  options = { isCurrent: () => true, ...options };
   if (kind === "products" || kind === "low" || kind === "expired" || kind === "stock") return productPage(root, kind, options);
   if (kind === "categories") return categoryPage(root);
   if (kind === "brands") return mountCrud(root, brandConfig());
@@ -91,14 +92,31 @@ async function productPage(root, kind, options) {
   }
   try {
     await draw();
-    if (options.create) productForm(null, draw);
+    // Open the New product modal once per navigation. A superseded route run (an older
+    // render that finished late) or an already-open product modal must not stack another
+    // empty modal on top of what the user is typing.
+    if (options.create && options.isCurrent() && !productModalOpen()) productForm(null, draw);
   } catch (error) { show(error); }
 
   function show(error) { paint(root, `<div class="card empty">${esc(error.message)}</div>`); }
 }
 
+let productFormPending = false;
+
+function productModalOpen() {
+  return productFormPending || Boolean(document.querySelector(".modal-overlay #product-form"));
+}
+
 async function productForm(product, refresh) {
-  const [categories, brands, units] = await Promise.all([api("/api/categories"), api("/api/brands"), api("/api/units")]);
+  if (!product && productModalOpen()) return;
+  if (!product) productFormPending = true;
+  let categories, brands, units;
+  try {
+    [categories, brands, units] = await Promise.all([api("/api/categories"), api("/api/brands"), api("/api/units")]);
+  } catch (error) {
+    if (!product) productFormPending = false;
+    throw error;
+  }
   const categoryItems = categories.items || [];
   const brandItems = brands.items || [];
   const unitItems = units.items || [];
@@ -126,6 +144,7 @@ async function productForm(product, refresh) {
     </form>`,
     footer: `<button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit" form="product-form">Save product</button>`,
   });
+  productFormPending = false;
   const form = modal.body.querySelector("#product-form");
   const categorySelect = form.querySelector("[name=category_id]");
   const subSelect = form.querySelector("[name=subcategory_id]");
@@ -246,7 +265,7 @@ async function adjustmentPage(root) {
 }
 
 async function codePage(root, kind) {
-  const lib = kind === "qr" ? "vendor/qrcode.min.js?v=3" : "vendor/JsBarcode.all.min.js?v=3";
+  const lib = kind === "qr" ? "vendor/qrcode.min.js?v=4" : "vendor/JsBarcode.all.min.js?v=4";
   const [data] = await Promise.all([api("/api/products?page_size=200"), loadScript(lib)]);
   const preset = sessionStorage.getItem("nexora-code");
   paint(root, `
