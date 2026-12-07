@@ -1,6 +1,6 @@
-import { api } from "../api.js";
-import { state } from "../state.js";
-import { badge, esc, invoiceDocument, money, mountCrud, openModal, paint, printHtml, qty, shortWhen, thumb, toast } from "../ui.js";
+import { api } from "../api.js?v=4";
+import { state } from "../state.js?v=4";
+import { badge, esc, invoiceDocument, money, mountCrud, openModal, paint, printHtml, qty, shortWhen, thumb, toast } from "../ui.js?v=4";
 
 const cart = [];
 let payMethod = "cash";

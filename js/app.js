@@ -1,10 +1,10 @@
-import { api, clearToken, getToken } from "./api.js";
-import { applyTheme, setStore, state } from "./state.js";
-import { badge, clearCharts, esc, paint, toast } from "./ui.js";
-import { renderDashboard } from "./views/dashboard.js";
-import { renderCatalog } from "./views/catalog.js";
-import { renderTrade } from "./views/trade.js";
-import { renderSystem } from "./views/system.js";
+import { api, clearToken, getToken } from "./api.js?v=4";
+import { applyTheme, setStore, state } from "./state.js?v=4";
+import { badge, clearCharts, esc, paint, toast } from "./ui.js?v=4";
+import { renderDashboard } from "./views/dashboard.js?v=4";
+import { renderCatalog } from "./views/catalog.js?v=4";
+import { renderTrade } from "./views/trade.js?v=4";
+import { renderSystem } from "./views/system.js?v=4";
 
 const ALL = ["admin", "manager", "cashier"];
 const MANAGERS = ["admin", "manager"];
@@ -58,7 +58,7 @@ const ROUTES = {
   "/dashboard": { roles: ALL, render: renderDashboard },
   "/users": { roles: ADMIN, render: (root) => renderSystem(root, "users") },
   "/products": { roles: ALL, render: (root) => renderCatalog(root, "products") },
-  "/products/new": { roles: MANAGERS, render: (root) => renderCatalog(root, "products", { create: true }) },
+  "/products/new": { roles: MANAGERS, render: (root, ctx) => renderCatalog(root, "products", { create: true, ...ctx }) },
   "/expired": { roles: MANAGERS, render: (root) => renderCatalog(root, "expired") },
   "/low-stock": { roles: ALL, render: (root) => renderCatalog(root, "low") },
   "/categories": { roles: MANAGERS, render: (root) => renderCatalog(root, "categories") },
@@ -166,6 +166,15 @@ function shell() {
   bindShell();
 }
 
+function refreshThemeIcon() {
+  const button = document.querySelector("button[data-theme]");
+  if (!button) return;
+  button.innerHTML = `<i data-lucide="${state.theme === "dark" ? "sun" : "moon"}"></i>`;
+  if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons });
+}
+
+let routeRun = 0;
+
 function bindShell() {
   document.querySelectorAll(".nav-item").forEach((link) => {
     if (link.getAttribute("href") === `#${pathOf()}`) link.classList.add("active");
@@ -182,11 +191,13 @@ function bindShell() {
     setStore(button.dataset.store);
     renderRoute();
   }));
-  document.querySelector("[data-theme]")?.addEventListener("click", () => {
+  // button[...] only: <html data-theme="..."> also matches [data-theme], and binding the
+  // toggle there made every click on the page re-render the route (and stack listeners).
+  document.querySelector("button[data-theme]")?.addEventListener("click", () => {
     state.theme = state.theme === "dark" ? "light" : "dark";
     localStorage.setItem("nexora_theme", state.theme);
     applyTheme();
-    renderRoute();
+    refreshThemeIcon();
   });
   document.querySelector("[data-logout]")?.addEventListener("click", async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch { /* session is client-side */ }
@@ -266,7 +277,8 @@ async function renderRoute() {
     <div class="skeleton" style="height:120px;margin-bottom:14px"></div>
     <div class="skeleton" style="height:220px"></div>
   </div>`);
-  await route.render(view);
+  const run = ++routeRun;
+  await route.render(view, { isCurrent: () => run === routeRun });
 }
 
 
