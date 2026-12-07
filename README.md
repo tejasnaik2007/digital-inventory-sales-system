@@ -132,3 +132,11 @@ Cloudflare's current FastAPI guide also documents `uv run pywrangler dev`. Use t
 - **Cashier:** dashboard, catalog lookup, POS, sales, sale returns, customers.
 - **Manager:** cashier access, plus products, stock, purchasing, expenses, reports, and the activity log.
 - **Admin:** manager access, plus users and settings.
+
+## Custom-named Pages URL (optional)
+
+`pages/_worker.js` is a small Cloudflare Pages worker. Deploy `frontend/` plus that file as a Pages project (for example `digital-inventory-sales-system`) and add a service binding named `API` that points at the `nexora-pos` Worker. The Pages site then serves the screens and forwards `/api/*` to the Python backend, so the public link is `https://<project>.pages.dev` instead of the account's workers.dev address.
+
+## GitHub Pages frontend
+
+The `gh-pages` branch holds the built frontend and is published at https://tejasnaik2007.github.io/digital-inventory-sales-system/. `scripts/build_github_pages.sh` builds it from `frontend/` and writes `config.js` so the screens call the Cloudflare Worker API (`API_BASE`). The Worker allows that origin through CORS (`CORS_ORIGINS` env var, default `https://tejasnaik2007.github.io`). All frontend paths are relative so the site works under the repo sub-path.

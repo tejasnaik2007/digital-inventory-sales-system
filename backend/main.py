@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.db import init_sqlite
@@ -34,6 +35,22 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Nexora POS", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
 app.include_router(router)
+
+# The screens can also be served from GitHub Pages, so the API accepts that origin.
+# Auth is a Bearer token in the Authorization header, not a cookie.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ORIGINS", "https://tejasnaik2007.github.io").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Content-Disposition"],
+    max_age=86400,
+)
 
 
 @app.exception_handler(RequestValidationError)

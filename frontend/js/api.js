@@ -12,6 +12,14 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+const BASE = (window.API_BASE || "").replace(/\/+$/, "");
+const LOGIN_PAGE = "login.html";
+
+export function goToLogin() {
+  const here = location.pathname;
+  if (!/\/login(\.html)?$/.test(here)) location.href = LOGIN_PAGE;
+}
+
 export async function api(path, { method = "GET", body } = {}) {
   const headers = {};
   const token = getToken();
@@ -21,7 +29,7 @@ export async function api(path, { method = "GET", body } = {}) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const response = await fetch(path, { method, headers, body: payload });
+  const response = await fetch(BASE + path, { method, headers, body: payload });
   const text = await response.text();
   let data = null;
   if (text) {
@@ -33,7 +41,7 @@ export async function api(path, { method = "GET", body } = {}) {
   }
   if (response.status === 401 && !path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/register")) {
     clearToken();
-    if (!location.pathname.startsWith("/login")) location.href = "/login";
+    goToLogin();
   }
   if (!response.ok) {
     const detail = data && data.detail ? data.detail : "Request failed";
@@ -45,7 +53,7 @@ export async function api(path, { method = "GET", body } = {}) {
 }
 
 export async function download(path, filename) {
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${getToken()}` } });
+  const response = await fetch(BASE + path, { headers: { Authorization: `Bearer ${getToken()}` } });
   if (!response.ok) {
     throw new Error("Export failed");
   }

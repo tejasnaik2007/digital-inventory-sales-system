@@ -1,6 +1,6 @@
 import { api, getToken, setToken } from "./api.js";
 
-if (getToken()) location.replace("/");
+if (getToken()) location.replace("./");
 
 const form = document.querySelector("#auth-form");
 const errorBox = document.querySelector("#form-error");
@@ -42,7 +42,7 @@ form.addEventListener("submit", async (event) => {
       body: payload,
     });
     setToken(result.token);
-    location.href = "/";
+    location.href = "./";
   } catch (error) {
     errorBox.textContent = error.message;
     errorBox.hidden = false;

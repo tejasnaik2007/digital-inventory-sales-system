@@ -87,7 +87,7 @@ const ROUTES = {
 const app = document.querySelector("#app");
 applyTheme();
 
-if (!getToken()) location.replace("/login");
+if (!getToken()) location.replace("login.html");
 
 let searchTimer;
 let alerts = { low: 0, expired: 0 };
@@ -191,7 +191,7 @@ function bindShell() {
   document.querySelector("[data-logout]")?.addEventListener("click", async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch { /* session is client-side */ }
     clearToken();
-    location.href = "/login";
+    location.href = "login.html";
   });
   const input = document.querySelector("#global-search");
   input?.addEventListener("input", () => {
