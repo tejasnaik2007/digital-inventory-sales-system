@@ -1,0 +1,23 @@
+{
+  "name": "aurion-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config ../wrangler.jsonc",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "deploy:dry": "wrangler deploy --config ../wrangler.jsonc --dry-run --outdir ../dist-worker"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

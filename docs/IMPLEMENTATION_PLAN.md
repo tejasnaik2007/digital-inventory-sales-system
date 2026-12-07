@@ -32,7 +32,8 @@ That stack cannot meet the requested runtime. bcrypt, Mongoose, Nodemailer, the 
 
 Commands run on this branch:
 
-- `npm test` — server 9 passed, client 3 passed
+- [x] Cloudflare Worker `aurion-inventory` with D1 binding `DB` (`aurion-inventory-db`) as the primary deploy. Express + MongoDB remains for Vercel + Render.
+- `npm test` — server 9 passed, worker 5 passed (local D1), client 3 passed
 - `npm run lint` — exit 0. Client ESLint reports 10 `react-hooks/exhaustive-deps` warnings (fetch effects omit a stable toast callback and inline loaders). No errors. Nothing was disabled to hide a failure. `react-hooks/set-state-in-effect` is off because it flags ordinary fetch-then-setState.
 - `npm run build` — Vite client build succeeded. Server `node --check` succeeded. Vite warns that the JS chunk is over 500 kB.
 

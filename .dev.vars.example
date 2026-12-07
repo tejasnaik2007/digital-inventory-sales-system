@@ -1,0 +1,14 @@
+# Copy to .dev.vars for `wrangler dev`. Do not commit .dev.vars.
+JWT_ACCESS_SECRET=replace-with-a-long-random-string
+JWT_REFRESH_SECRET=replace-with-a-different-long-random-string
+SETUP_TOKEN=replace-with-a-one-time-setup-token
+BCRYPT_ROUNDS=12
+
+# Optional. Leave blank and the Worker still boots.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+SMTP_HOST=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CLIENT_URL=

@@ -2,7 +2,9 @@
 
 Inventory, sales, and purchasing for one business per account, with a separate platform admin.
 
-The web app is React, Vite, and Tailwind. The API is Node.js, Express, and MongoDB. Passwords are bcrypt. Sessions are HTTP-only cookies. Images go to Cloudinary. Mail goes through Nodemailer. Google sign-in is the authorization-code flow.
+The primary deploy is one Cloudflare Worker (`aurion-inventory`) on one hostname: the React app as static assets and the API under `/api`, with D1 database `aurion-inventory-db`. See [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
+
+An Express + MongoDB API remains under `server/` for a Vercel + Render split (`render.yaml`, `client/vercel.json`). That process uses native bcrypt. The Worker uses bcryptjs and jose, because the Workers runtime cannot load native bcrypt.
 
 The previous Nexora POS app (FastAPI, SQLite or Cloudflare D1, vanilla JavaScript) is archived in `legacy/nexora-pos/`. It could not load bcrypt on Cloudflare's Python worker, and its catalog was shared across roles instead of scoped to a business. See `docs/IMPLEMENTATION_PLAN.md`.
 
@@ -26,6 +28,7 @@ ADMIN_EMAIL=admin@yourdomain.com ADMIN_PASSWORD='change-me-now' npm run seed:adm
 
 ## Docs
 
+- [Cloudflare](docs/CLOUDFLARE.md) — D1 migrations, bindings, secrets, setup endpoint, build output
 - [Setup](docs/SETUP.md) — Atlas, Google OAuth, SMTP, Cloudinary, Vercel, Render, cross-site cookies
 - [API](docs/API.md)
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

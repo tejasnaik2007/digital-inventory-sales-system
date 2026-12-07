@@ -1,15 +1,17 @@
 {
   "name": "aurion",
   "private": true,
-  "workspaces": ["server", "client"],
+  "workspaces": ["server", "client", "worker"],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client && npm run build -w server",
-    "lint": "npm run lint -w server && npm run lint -w client",
-    "test": "npm run test -w server && npm run test -w client",
+    "lint": "npm run lint -w server && npm run lint -w worker && npm run lint -w client",
+    "test": "npm run test -w server && npm run test -w worker && npm run test -w client",
+    "cf:dev": "npm run dev -w worker",
+    "cf:dry-run": "wrangler deploy --dry-run --outdir dist-worker",
     "seed:admin": "npm run seed:admin -w server",
     "seed:demo": "npm run seed:demo -w server",
     "start": "npm run start -w server"
