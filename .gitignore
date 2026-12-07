@@ -9,3 +9,6 @@ data/*.db-journal
 node_modules/
 .wrangler/
 .dev.vars
+python_modules/
+.venv-workers/
+.pytest_cache/

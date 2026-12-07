@@ -225,7 +225,7 @@ async def health(db=Depends(get_db)):
 async def login(payload: LoginIn, request: Request, db=Depends(get_db)):
     email = parse_email(payload.email)
     user = await db.query_one("SELECT * FROM users WHERE email = ?", (email,))
-    if not user or not verify_password(payload.password, user["password_hash"]):
+    if not user or not await verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Email or password is incorrect")
     if not user["active"]:
         raise HTTPException(status_code=403, detail="This account is inactive")
@@ -241,7 +241,7 @@ async def register(payload: RegisterIn, request: Request, db=Depends(get_db)):
     user_id = await unique_insert(
         db,
         "INSERT INTO users (name, email, password_hash, role, phone, active, created_at) VALUES (?, ?, ?, 'cashier', '', 1, ?)",
-        (payload.name.strip(), email, hash_password(payload.password), now_str()),
+        (payload.name.strip(), email, await hash_password(payload.password), now_str()),
         "An account with that email already exists",
     )
     user = await db.query_one("SELECT * FROM users WHERE id = ?", (user_id,))
@@ -1199,7 +1199,7 @@ async def create_user(payload: UserIn, user=Depends(require_roles("admin")), db=
     user_id = await unique_insert(
         db,
         "INSERT INTO users (name, email, password_hash, role, phone, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (payload.name.strip(), email, hash_password(payload.password), payload.role, payload.phone.strip(), 1 if payload.active else 0, now_str()),
+        (payload.name.strip(), email, await hash_password(payload.password), payload.role, payload.phone.strip(), 1 if payload.active else 0, now_str()),
         "An account with that email already exists",
     )
     await log_activity(db, user["id"], "create", "user", user_id, f"Added {payload.role} {payload.name.strip()}")
@@ -1230,7 +1230,7 @@ async def update_user(user_id: int, payload: UserIn, user=Depends(require_roles(
         raise
     if payload.password:
         check_password(payload.password)
-        await db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.password), user_id))
+        await db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (await hash_password(payload.password), user_id))
     await log_activity(db, user["id"], "update", "user", user_id, f"Updated {payload.name.strip()}")
     return await db.query_one("SELECT id, name, email, role, phone, active, created_at FROM users WHERE id = ?", (user_id,))
 

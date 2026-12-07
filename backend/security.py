@@ -16,18 +16,41 @@ import time
 PBKDF2_ROUNDS = 50_000
 
 
-def hash_password(password: str) -> str:
+async def _pbkdf2_sha256(password: bytes, salt: bytes, rounds: int) -> bytes:
+    """PBKDF2-HMAC-SHA256.
+
+    CPython has hashlib.pbkdf2_hmac. The Cloudflare Python Worker (Pyodide)
+    is built without it, so there the Web Crypto API does the work natively.
+    """
+    if hasattr(hashlib, "pbkdf2_hmac"):
+        return hashlib.pbkdf2_hmac("sha256", password, salt, rounds)
+    import js  # type: ignore[import-not-found]
+    from pyodide.ffi import to_js  # type: ignore[import-not-found]
+
+    subtle = js.crypto.subtle
+    key = await subtle.importKey(
+        "raw", to_js(password), "PBKDF2", False, to_js(["deriveBits"])
+    )
+    params = to_js(
+        {"name": "PBKDF2", "hash": "SHA-256", "salt": to_js(salt), "iterations": rounds},
+        dict_converter=js.Object.fromEntries,
+    )
+    bits = await subtle.deriveBits(params, key, 256)
+    return bytes(js.Uint8Array.new(bits).to_py())
+
+
+async def hash_password(password: str) -> str:
     salt = os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ROUNDS)
+    digest = await _pbkdf2_sha256(password.encode(), salt, PBKDF2_ROUNDS)
     return f"pbkdf2_sha256${PBKDF2_ROUNDS}${salt.hex()}${digest.hex()}"
 
 
-def verify_password(password: str, stored: str) -> bool:
+async def verify_password(password: str, stored: str) -> bool:
     try:
         algo, rounds, salt_hex, digest_hex = stored.split("$")
         if algo != "pbkdf2_sha256":
             return False
-        check = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(rounds))
+        check = await _pbkdf2_sha256(password.encode(), bytes.fromhex(salt_hex), int(rounds))
         return hmac.compare_digest(check.hex(), digest_hex)
     except Exception:
         return False
