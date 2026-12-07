@@ -1,0 +1,17 @@
+[project]
+name = "nexora-pos"
+version = "1.0.0"
+description = "Digital inventory and sales management system"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.6",
+]
+
+[dependency-groups]
+dev = [
+  "workers-py",
+  "workers-runtime-sdk",
+]
+
+[tool.workers]
+main = "backend/worker.py"

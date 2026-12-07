@@ -1,0 +1,1 @@
+# Nexora POS backend.

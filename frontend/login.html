@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in · Nexora POS</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/login.css" />
+  </head>
+  <body>
+    <main class="login-shell">
+      <section class="hero">
+        <div class="hero-brand">
+          <span class="mark">N</span>
+          <span class="word">Nexora</span>
+          <span class="badge">POS</span>
+        </div>
+        <h1>The floor, the stock, and today's takings. One calm desk.</h1>
+        <p>Nexora is the inventory and sales system for Freshmart: products, purchases, a real register, and the profit left after the day.</p>
+        <ul>
+          <li>Live stock, low-stock alerts, and expiry dates</li>
+          <li>POS checkout with tax, discount, and a printable receipt</li>
+          <li>Sales, purchase, inventory, and profit reports</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <form id="auth-form" novalidate>
+          <p class="eyebrow" id="form-kicker">Welcome back</p>
+          <h2 id="form-title">Sign in to Freshmart</h2>
+          <p class="lede" id="form-lede">Use your staff account. Demo access is on the card below.</p>
+          <div id="form-error" class="form-error" hidden></div>
+          <label class="field" id="name-field" hidden>
+            <span>Full name</span>
+            <input name="name" autocomplete="name" placeholder="Jordan Blake" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input name="email" type="email" autocomplete="username" placeholder="admin@demo.com" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
+          </label>
+          <label class="check" id="remember-field">
+            <input name="remember" type="checkbox" />
+            <span>Keep me signed in on this desk</span>
+          </label>
+          <button class="submit" type="submit" id="submit-btn">Sign in</button>
+          <p class="switch">
+            <span id="switch-copy">New cashier?</span>
+            <button type="button" id="switch-btn">Create an account</button>
+          </p>
+        </form>
+        <aside class="demo">
+          <div>
+            <strong>Demo admin</strong>
+            <span>admin@demo.com · Admin@123</span>
+          </div>
+          <button type="button" id="fill-demo">Use demo admin</button>
+          <p>Also seeded: manager@demo.com / Manager@123 and cashier@demo.com / Cashier@123.</p>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="/js/login.js"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+# Optional alternative to Cloudflare. The supported production target is a
+# Cloudflare Python Worker plus D1. On Render the app uses the local SQLite file,
+# which disappears on every deploy unless you attach a persistent disk.
+services:
+  - type: web
+    name: nexora-pos
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:////var/data/nexora.db
+    disk:
+      name: nexora-data
+      mountPath: /var/data
+      sizeGB: 1
