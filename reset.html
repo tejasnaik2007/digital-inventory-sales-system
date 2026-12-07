@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Choose a new password for your Nexora POS account. Nexora POS is a digital inventory and sales management system." />
+    <meta name="robots" content="noindex" />
+    <title>Reset password · Nexora POS</title>
+    <link rel="icon" href="favicon.svg?v=7" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/login.css?v=7" />
+  </head>
+  <body>
+    <main class="login-shell">
+      <section class="hero">
+        <div class="hero-brand">
+          <span class="mark">N</span>
+          <span class="word">Nexora</span>
+          <span class="badge">POS</span>
+        </div>
+        <h1>Choose a new password and get back to the desk.</h1>
+        <p>Reset links work once and expire 30 minutes after they are sent.</p>
+      </section>
+      <section class="panel">
+        <form id="reset-form" novalidate>
+          <p class="eyebrow">Account recovery</p>
+          <h2>Set a new password</h2>
+          <p class="lede" id="reset-lede">Use 8 to 72 characters, with at least one letter and one number.</p>
+          <div id="reset-error" class="form-error" hidden></div>
+          <label class="field">
+            <span>New password</span>
+            <input name="password" type="password" autocomplete="new-password" placeholder="New password" required />
+          </label>
+          <label class="field">
+            <span>Confirm new password</span>
+            <input name="confirm" type="password" autocomplete="new-password" placeholder="Type it again" required />
+          </label>
+          <button class="submit" type="submit" id="reset-submit">Change password</button>
+          <p class="switch"><a class="link-btn" href="login.html">← Back to sign in</a></p>
+        </form>
+        <p class="site-footer">Nexora POS - Digital inventory and sales management system</p>
+      </section>
+    </main>
+    <script src="config.js?v=7"></script>
+    <script type="module" src="js/reset.js?v=7"></script>
+  </body>
+</html>

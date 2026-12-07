@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Nexora POS is a digital inventory and sales management system for staff: products and stock, purchases, point-of-sale checkout, and sales, inventory, and profit reports. Staff sign in here." />
     <title>Sign in · Nexora POS</title>
-    <link rel="icon" href="favicon.svg?v=6" />
+    <link rel="icon" href="favicon.svg?v=7" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/login.css?v=6" />
+    <link rel="stylesheet" href="css/login.css?v=7" />
   </head>
   <body>
     <main class="login-shell">
@@ -30,7 +31,8 @@
         <form id="auth-form" novalidate>
           <p class="eyebrow" id="form-kicker">Welcome back</p>
           <h2 id="form-title">Sign in to Freshmart</h2>
-          <p class="lede" id="form-lede">Use your staff account. Demo access is on the card below.</p>
+          <p class="lede" id="form-lede">Use your staff account.</p>
+          <div id="form-notice" class="form-notice" hidden></div>
           <div id="form-error" class="form-error" hidden></div>
           <label class="field" id="name-field" hidden>
             <span>Full name</span>
@@ -38,12 +40,12 @@
           </label>
           <label class="field">
             <span>Email</span>
-            <input name="email" type="email" autocomplete="username" placeholder="admin@demo.com" required />
+            <input name="email" type="email" autocomplete="username" placeholder="you@company.com" required />
           </label>
-          <label class="field">
-            <span>Password</span>
-            <input name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
-          </label>
+          <div class="field">
+            <div class="label-row"><label for="password-input">Password</label><button type="button" class="link-btn" id="forgot-link">Forgot password?</button></div>
+            <input id="password-input" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
+          </div>
           <label class="check" id="remember-field">
             <input name="remember" type="checkbox" />
             <span>Keep me signed in on this desk</span>
@@ -58,17 +60,23 @@
             <button type="button" id="switch-btn">Create an account</button>
           </p>
         </form>
-        <aside class="demo">
-          <div>
-            <strong>Demo admin</strong>
-            <span>admin@demo.com · Admin@123</span>
-          </div>
-          <button type="button" id="fill-demo">Use demo admin</button>
-          <p>Also seeded: manager@demo.com / Manager@123 and cashier@demo.com / Cashier@123.</p>
-        </aside>
+        <form id="forgot-form" novalidate hidden>
+          <p class="eyebrow">Account recovery</p>
+          <h2>Forgot your password?</h2>
+          <p class="lede">Enter the email you use to sign in. We'll send you a link to choose a new password.</p>
+          <div id="forgot-error" class="form-error" hidden></div>
+          <div id="forgot-success" class="form-notice" hidden></div>
+          <label class="field">
+            <span>Email</span>
+            <input name="email" type="email" autocomplete="username" placeholder="you@company.com" required />
+          </label>
+          <button class="submit" type="submit" id="forgot-submit">Send reset link</button>
+          <p class="switch"><button type="button" id="forgot-back">← Back to sign in</button></p>
+        </form>
+        <p class="site-footer">Nexora POS - Digital inventory and sales management system</p>
       </section>
     </main>
-    <script src="config.js?v=6"></script>
-    <script type="module" src="js/login.js?v=6"></script>
+    <script src="config.js?v=7"></script>
+    <script type="module" src="js/login.js?v=7"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
-import { api, download } from "../api.js?v=6";
-import { state, storeQuery } from "../state.js?v=6";
-import { esc, fieldHtml, money, mountCrud, openModal, paint, toast } from "../ui.js?v=6";
+import { api, download } from "../api.js?v=7";
+import { state, storeQuery } from "../state.js?v=7";
+import { esc, fieldHtml, money, mountCrud, openModal, paint, toast } from "../ui.js?v=7";
 
 export async function renderSystem(root, kind) {
   if (kind === "users") return usersPage(root);
@@ -71,7 +71,7 @@ function usersPage(root) {
       { name: "email", label: "Email", required: true },
       { name: "phone", label: "Phone" },
       { name: "role", label: "Role", type: "select", options: ["cashier", "manager", "admin"].map((role) => ({ value: role, label: role })) },
-      { name: "password", label: "Password", type: "password", omitEmpty: true },
+      { name: "password", label: "New password", type: "password", omitEmpty: true, placeholder: "Leave blank to keep the current password", hint: "Admins can set a new password here if someone can't use the reset email. 8+ characters with a letter and a number." },
       { name: "active", label: "Active", type: "select", options: [{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }] },
     ],
   });
