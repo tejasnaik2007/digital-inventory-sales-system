@@ -23,10 +23,20 @@ That stack cannot meet the requested runtime. bcrypt, Mongoose, Nodemailer, the 
 - [x] Sales with transactions, oversell prevention, idempotency, cancellation restoring stock
 - [x] Purchases, suppliers, customers, reports, dashboard aggregations, admin APIs
 - [x] API tests on a MongoDB replica set (transactions exercised)
-- [ ] React client: landing, auth, dashboard, inventory, sales, purchases, customers, reports, settings, admin
-- [ ] Frontend tests and production build
-- [ ] README, API docs, Atlas / Google / SMTP / Cloudinary / Vercel / Render instructions
-- [ ] Screenshots (desktop and mobile) and honest test report
+- [x] React client: landing, auth, dashboard, inventory, sales, purchases, customers, reports, settings, admin
+- [x] Frontend tests and production build
+- [x] README, API docs, Atlas / Google / SMTP / Cloudinary / Vercel / Render instructions
+- [x] Screenshots (desktop and mobile) captured against a local replica set
+
+## Test report
+
+Commands run on this branch:
+
+- `npm test` — server 9 passed, client 3 passed
+- `npm run lint` — exit 0. Client ESLint reports 10 `react-hooks/exhaustive-deps` warnings (fetch effects omit a stable toast callback and inline loaders). No errors. Nothing was disabled to hide a failure. `react-hooks/set-state-in-effect` is off because it flags ordinary fetch-then-setState.
+- `npm run build` — Vite client build succeeded. Server `node --check` succeeded. Vite warns that the JS chunk is over 500 kB.
+
+Not exercised against live services: Google OAuth consent, SMTP delivery, Cloudinary upload. Those use mocks or return a clear not-configured error.
 
 ## Still required from the owner
 

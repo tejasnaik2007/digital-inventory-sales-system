@@ -24,7 +24,11 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: config.env === 'production',
+    strictTransportSecurity: config.env === 'production',
+  }));
   app.use(compression());
   app.use(cors({
     origin(origin, callback) {
