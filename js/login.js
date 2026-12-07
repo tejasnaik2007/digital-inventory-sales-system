@@ -1,4 +1,4 @@
-import { api, getToken, setToken } from "./api.js?v=7";
+import { api, getToken, setToken } from "./api.js?v=8";
 
 if (getToken()) location.replace("./");
 
@@ -147,3 +147,19 @@ if (new URLSearchParams(location.search).get("reset") === "success") {
   notice.hidden = false;
   history.replaceState(null, "", location.pathname);
 }
+
+// ---- Demo account (server issues the session; no credentials in the page) ----
+document.querySelector("#demo-btn").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  errorBox.hidden = true;
+  button.disabled = true;
+  try {
+    const result = await api("/api/auth/demo", { method: "POST" });
+    setToken(result.token);
+    location.href = "./";
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.hidden = false;
+    button.disabled = false;
+  }
+});

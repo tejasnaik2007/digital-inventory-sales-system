@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=7";
-import { state, storeQuery } from "../state.js?v=7";
-import { badge, clearCharts, compact, esc, loadScript, money, paint, pill, shortWhen, thumb, trackChart } from "../ui.js?v=7";
+import { api } from "../api.js?v=8";
+import { state, storeQuery } from "../state.js?v=8";
+import { badge, clearCharts, compact, esc, loadScript, money, paint, pill, shortWhen, thumb, trackChart } from "../ui.js?v=8";
 
 let range = "1y";
 
@@ -92,7 +92,7 @@ export async function renderDashboard(root) {
       range = button.dataset.range;
       renderDashboard(root);
     }));
-    await loadScript("vendor/chart.umd.min.js?v=7");
+    await loadScript("vendor/chart.umd.min.js?v=8");
     drawCharts(data);
   } catch (error) {
     paint(root, `<div class="card empty">${esc(error.message)}</div>`);
