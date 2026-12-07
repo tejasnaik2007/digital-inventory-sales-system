@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from backend.google_auth import GoogleAuthError, admin_emails, google_client_id, verify_google_credential
 from backend.deps import current_user, get_db, require_roles, secret_key
 from backend.security import create_token, hash_password, verify_password
 from backend.services import (
@@ -151,6 +152,11 @@ class UserIn(BaseModel):
     active: bool = True
 
 
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=1, max_length=4096)
+    remember: bool = False
+
+
 class SettingsIn(BaseModel):
     company_name: str | None = None
     legal_name: str | None = None
@@ -231,6 +237,45 @@ async def login(payload: LoginIn, request: Request, db=Depends(get_db)):
         raise HTTPException(status_code=403, detail="This account is inactive")
     token = create_token(user, secret_key(request), hours=24 * 14 if payload.remember else 12)
     await log_activity(db, user["id"], "login", "session", user["id"], "Signed in")
+    return {"token": token, "user": public_user(user)}
+
+
+@router.get("/auth/config")
+async def auth_config(request: Request):
+    """Public sign-in options for the login page."""
+    return {"google_client_id": google_client_id(request.scope.get("env"))}
+
+
+@router.post("/auth/google")
+async def google_login(payload: GoogleIn, request: Request, db=Depends(get_db)):
+    env = request.scope.get("env")
+    try:
+        profile = await verify_google_credential(payload.credential, google_client_id(env))
+    except GoogleAuthError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    email = profile["email"]
+    user = await db.query_one("SELECT * FROM users WHERE email = ?", (email,))
+    if user:
+        if user.get("google_sub") and user["google_sub"] != profile["sub"]:
+            raise HTTPException(status_code=403, detail="This email is linked to a different Google account")
+        if not user["active"]:
+            raise HTTPException(status_code=403, detail="This account is inactive")
+        if not user.get("google_sub"):
+            await db.execute("UPDATE users SET google_sub = ? WHERE id = ?", (profile["sub"], user["id"]))
+        action, note = "login", "Signed in with Google"
+    else:
+        role = "admin" if email in admin_emails(env) else "cashier"
+        user_id = await unique_insert(
+            db,
+            "INSERT INTO users (name, email, password_hash, role, phone, active, created_at, auth_provider, google_sub) "
+            "VALUES (?, ?, ?, ?, '', 1, ?, 'google', ?)",
+            (profile["name"], email, "google-sign-in", role, now_str(), profile["sub"]),
+            "An account with that email already exists",
+        )
+        user = await db.query_one("SELECT * FROM users WHERE id = ?", (user_id,))
+        action, note = "register", f"Created a {role} account with Google"
+    await log_activity(db, user["id"], action, "session" if action == "login" else "user", user["id"], note)
+    token = create_token(user, secret_key(request), hours=24 * 14 if payload.remember else 12)
     return {"token": token, "user": public_user(user)}
 
 

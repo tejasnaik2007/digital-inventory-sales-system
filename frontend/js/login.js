@@ -50,3 +50,52 @@ form.addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+
+// ---- Sign in with Google (Google Identity Services) ----
+async function setupGoogle() {
+  let clientId = (window.GOOGLE_CLIENT_ID || "").trim();
+  if (!clientId) {
+    try {
+      const config = await api("/api/auth/config");
+      clientId = ((config && config.google_client_id) || "").trim();
+    } catch { /* no config: keep the button hidden */ }
+  }
+  if (!clientId) return;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  }).catch(() => null);
+  if (!window.google || !window.google.accounts) return;
+  window.google.accounts.id.initialize({
+    client_id: clientId,
+    callback: async (response) => {
+      errorBox.hidden = true;
+      try {
+        const result = await api("/api/auth/google", {
+          method: "POST",
+          body: { credential: response.credential, remember: form.remember.checked },
+        });
+        setToken(result.token);
+        location.href = "./";
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.hidden = false;
+      }
+    },
+  });
+  const holder = document.querySelector("#google-button");
+  window.google.accounts.id.renderButton(holder, {
+    theme: "outline",
+    size: "large",
+    shape: "rectangular",
+    text: "signin_with",
+    logo_alignment: "left",
+    width: Math.min(400, Math.max(240, form.getBoundingClientRect().width || 360)),
+  });
+  document.querySelector("#google-block").hidden = false;
+}
+setupGoogle();

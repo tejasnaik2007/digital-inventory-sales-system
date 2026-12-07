@@ -140,3 +140,13 @@ Cloudflare's current FastAPI guide also documents `uv run pywrangler dev`. Use t
 ## GitHub Pages frontend
 
 The `gh-pages` branch holds the built frontend and is published at https://tejasnaik2007.github.io/digital-inventory-sales-system/. `scripts/build_github_pages.sh` builds it from `frontend/` and writes `config.js` so the screens call the Cloudflare Worker API (`API_BASE`). The Worker allows that origin through CORS (`CORS_ORIGINS` env var, default `https://tejasnaik2007.github.io`). All frontend paths are relative so the site works under the repo sub-path.
+
+## Sign in with Google
+
+The login page shows a Google button when a client id is set. Set `GOOGLE_CLIENT_ID` as a Worker variable (`wrangler.jsonc` `vars`, or the upload script), or `window.GOOGLE_CLIENT_ID` in `frontend/config.js`. The page also asks `GET /api/auth/config`, so the Worker variable alone is enough. With no id the button stays hidden and email/password sign-in is unchanged.
+
+`POST /api/auth/google` takes `{credential}`, has Google validate the ID token (tokeninfo), then checks audience, issuer, expiry and a verified email. It finds the user by email or creates one: emails in `ADMIN_EMAILS` (default `tejasnaik674@gmail.com`) become admin, everyone else a cashier. The session token is the same one email/password login issues. Run `database/migrations/0003_google_auth.sql` on existing D1 databases (adds `auth_provider` and `google_sub`).
+
+In the Google Cloud console create an OAuth client of type "Web application" and add these Authorized JavaScript origins: `https://tejasnaik2007.github.io`, `https://digital-inventory-sales-system.pages.dev`, `https://nexora-pos.indian-festivals.workers.dev`.
+
+Tests: `pytest tests` (Google's token check is mocked).

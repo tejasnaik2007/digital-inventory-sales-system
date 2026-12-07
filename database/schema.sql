@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL DEFAULT 'cashier',
     phone TEXT NOT NULL DEFAULT '',
     active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    auth_provider TEXT NOT NULL DEFAULT 'password',
+    google_sub TEXT
 );
 
 CREATE TABLE IF NOT EXISTS stores (

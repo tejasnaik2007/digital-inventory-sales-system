@@ -114,3 +114,10 @@ form h2 { margin: 4px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
   .hero h1 { font-size: 32px; }
   .panel { padding: 28px 20px 40px; }
 }
+
+.google-block { margin: 18px 0 6px; display: grid; gap: 14px; }
+.google-block[hidden] { display: none; }
+.or-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.google-button { display: flex; justify-content: center; min-height: 44px; border-radius: 12px; }
+.google-button iframe { border-radius: 12px; }
