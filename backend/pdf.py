@@ -4,7 +4,8 @@ from __future__ import annotations
 
 
 def _escape(text: str) -> str:
-    cleaned = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in str(text))
+    text = str(text).replace("\u20b9", "Rs.").replace("\u00b7", "-")
+    cleaned = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in text)
     return cleaned.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 

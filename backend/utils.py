@@ -107,3 +107,20 @@ def range_bounds(key: str, today: date):
         "label": f"{pretty_day(start)} - {pretty_day(end)}",
         "comparison": label,
     }
+
+
+def format_inr(value, decimals: int = 2) -> str:
+    """Indian digit grouping: 108659.75 -> 1,08,659.75"""
+    number = float(value or 0)
+    sign = "-" if number < 0 else ""
+    whole, _, frac = f"{abs(number):.{decimals}f}".partition(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        whole = ",".join(parts) + "," + tail
+    return sign + whole + ("." + frac if decimals else "")

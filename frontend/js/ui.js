@@ -12,19 +12,24 @@ export function paint(root, html) {
   if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons });
 }
 
+// Indian rupees by default, grouped the Indian way: 1,08,659.75
 export function money(value) {
-  const symbol = state.settings.currency_symbol || "$";
+  const symbol = state.settings.currency_symbol || "₹";
   const number = Number(value || 0);
   const sign = number < 0 ? "-" : "";
-  return sign + symbol + Math.abs(number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return sign + symbol + Math.abs(number).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Short labels for chart axes and cards: 1.5K, 2.3L (lakh), 1.2Cr (crore)
 export function compact(value) {
   const number = Number(value || 0);
-  const symbol = state.settings.currency_symbol || "$";
+  const symbol = state.settings.currency_symbol || "₹";
   const abs = Math.abs(number);
-  if (abs >= 1000000) return symbol + (number / 1000000).toFixed(1) + "M";
-  if (abs >= 1000) return symbol + (number / 1000).toFixed(abs >= 10000 ? 0 : 1) + "K";
+  const sign = number < 0 ? "-" : "";
+  const fmt = (n, digits) => String(Number(n.toFixed(digits)));
+  if (abs >= 10000000) return sign + symbol + fmt(abs / 10000000, 2) + "Cr";
+  if (abs >= 100000) return sign + symbol + fmt(abs / 100000, 2) + "L";
+  if (abs >= 1000) return sign + symbol + fmt(abs / 1000, abs >= 10000 ? 1 : 2) + "K";
   return money(number);
 }
 

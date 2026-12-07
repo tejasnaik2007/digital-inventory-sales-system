@@ -3,7 +3,7 @@ const savedTheme = localStorage.getItem("nexora_theme") || "light";
 
 export const state = {
   user: null,
-  settings: { currency_symbol: "$", tax_rate: 8, company_name: "Freshmart" },
+  settings: { currency_symbol: "₹", tax_rate: 8, company_name: "Freshmart" },
   stores: [],
   storeId: savedStore || "1",
   theme: savedTheme,

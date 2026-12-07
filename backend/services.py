@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from fastapi.responses import Response
 
 from backend.pdf import build_pdf
-from backend.utils import day_end, day_start, money, now_str, pct_change, pretty_day, range_bounds
+from backend.utils import format_inr, day_end, day_start, money, now_str, pct_change, pretty_day, range_bounds
 
 PRODUCT_FROM = """
 FROM products p
@@ -457,6 +457,12 @@ async def _customer_overview(db, start, end, prev_start, prev_end, store_id):
 
 
 async def build_report(db, kind: str, start: date, end: date, store_id, settings: dict):
+    report = await _build_report(db, kind, start, end, store_id, settings)
+    report["currency"] = settings.get("currency") or "INR"
+    return report
+
+
+async def _build_report(db, kind: str, start: date, end: date, store_id, settings: dict):
     if kind not in {"sales", "purchases", "inventory", "profit"}:
         raise HTTPException(status_code=404, detail="Unknown report")
     company = settings.get("company_name", "Nexora")
@@ -631,30 +637,42 @@ async def expense_total_simple(db, start, end, store_id):
     )
 
 
+MONEY_KEYS = {"cost", "price", "stock_value", "subtotal", "discount_amount", "tax_amount", "total", "net_sales", "cogs", "gross_profit"}
+MONEY_SUMMARY = {"Stock value at cost", "Total sales", "Total purchases", "Net sales", "Cost of goods", "Gross profit", "Expenses", "Net profit"}
+
+
 def report_csv(report: dict) -> Response:
+    code = report.get("currency") or "INR"
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow([column["label"] for column in report["columns"]])
+    writer.writerow([f"{c['label']} ({code})" if c["key"] in MONEY_KEYS else c["label"] for c in report["columns"]])
     for row in report["rows"]:
         writer.writerow([row.get(column["key"], "") for column in report["columns"]])
     filename = report["title"].lower().replace(" ", "-") + ".csv"
+    # utf-8 with a BOM so Excel reads the file correctly
     return Response(
-        content=buffer.getvalue(),
+        content=buffer.getvalue().encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
 def report_pdf(report: dict) -> Response:
-    def show(value):
-        if isinstance(value, float):
-            return f"{value:,.2f}"
+    # The PDF writer uses the built-in Helvetica font, which has no rupee glyph, so amounts use "Rs."
+    def show(value, money_value=False):
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and (money_value or isinstance(value, float)):
+            text = format_inr(value)
+            return "Rs. " + text if money_value else text
         return str(value)
 
     headers = [column["label"] for column in report["columns"]]
-    body = [[show(row.get(column["key"], "")) for column in report["columns"]] for row in report["rows"][:350]]
-    summary = [(item["label"], show(item["value"])) for item in report["summary"]]
-    payload = build_pdf(report["title"], report["subtitle"], summary, headers, body)
+    body = [
+        [show(row.get(column["key"], ""), column["key"] in MONEY_KEYS) for column in report["columns"]]
+        for row in report["rows"][:350]
+    ]
+    summary = [(item["label"], show(item["value"], item["label"] in MONEY_SUMMARY)) for item in report["summary"]]
+    subtitle = report["subtitle"] + " · Amounts in Indian Rupees (Rs.)"
+    payload = build_pdf(report["title"], subtitle, summary, headers, body)
     filename = report["title"].lower().replace(" ", "-") + ".pdf"
     return Response(
         content=payload,

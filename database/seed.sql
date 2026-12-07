@@ -8,8 +8,8 @@ INSERT INTO settings ("key", value) VALUES ('legal_name', 'Freshmart Retail LLC'
 INSERT INTO settings ("key", value) VALUES ('address', '418 Market Street, Austin, TX 78701');
 INSERT INTO settings ("key", value) VALUES ('phone', '(512) 555-0148');
 INSERT INTO settings ("key", value) VALUES ('email', 'hello@freshmart.demo');
-INSERT INTO settings ("key", value) VALUES ('currency', 'USD');
-INSERT INTO settings ("key", value) VALUES ('currency_symbol', '$');
+INSERT INTO settings ("key", value) VALUES ('currency', 'INR');
+INSERT INTO settings ("key", value) VALUES ('currency_symbol', '₹');
 INSERT INTO settings ("key", value) VALUES ('tax_rate', '8');
 INSERT INTO settings ("key", value) VALUES ('receipt_footer', 'Thank you for shopping at Freshmart. Returns within 14 days with this receipt.');
 INSERT INTO categories (id, name, description, active) VALUES (1, 'Electronics', 'Devices, cables, and computing gear', 1);

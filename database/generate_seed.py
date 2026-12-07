@@ -65,8 +65,8 @@ def main() -> None:
         "address": "418 Market Street, Austin, TX 78701",
         "phone": "(512) 555-0148",
         "email": "hello@freshmart.demo",
-        "currency": "USD",
-        "currency_symbol": "$",
+        "currency": "INR",
+        "currency_symbol": "₹",
         "tax_rate": "8",
         "receipt_footer": "Thank you for shopping at Freshmart. Returns within 14 days with this receipt.",
     }
