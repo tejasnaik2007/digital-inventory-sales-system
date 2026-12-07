@@ -1,10 +1,10 @@
-import { api, clearToken, getToken } from "./api.js?v=5";
-import { applyTheme, setStore, state } from "./state.js?v=5";
-import { badge, clearCharts, esc, paint, toast } from "./ui.js?v=5";
-import { renderDashboard } from "./views/dashboard.js?v=5";
-import { renderCatalog } from "./views/catalog.js?v=5";
-import { renderTrade } from "./views/trade.js?v=5";
-import { renderSystem } from "./views/system.js?v=5";
+import { api, clearToken, getToken } from "./api.js?v=6";
+import { applyTheme, setStore, state } from "./state.js?v=6";
+import { badge, clearCharts, esc, paint, toast } from "./ui.js?v=6";
+import { renderDashboard } from "./views/dashboard.js?v=6";
+import { renderCatalog } from "./views/catalog.js?v=6";
+import { renderTrade } from "./views/trade.js?v=6";
+import { renderSystem } from "./views/system.js?v=6";
 
 const ALL = ["admin", "manager", "cashier"];
 const MANAGERS = ["admin", "manager"];

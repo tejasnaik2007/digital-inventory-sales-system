@@ -1,4 +1,4 @@
-import { api, getToken, setToken } from "./api.js?v=5";
+import { api, getToken, setToken } from "./api.js?v=6";
 
 if (getToken()) location.replace("./");
 
