@@ -1,15 +1,32 @@
 const TOKEN_KEY = "nexora_token";
+// Sessions live in sessionStorage: they last while this tab is open (reloads included), and a
+// new tab or a reopened browser starts at the login page.
+const LEGACY_KEYS = ["nexora_token", "nexora_user"];
+
+function dropLegacySession() {
+  try {
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+  } catch { /* storage blocked */ }
+}
+
+dropLegacySession();
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY) || "";
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 
 export function setToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
+  dropLegacySession();
+  sessionStorage.setItem(TOKEN_KEY, token);
 }
 
 export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  dropLegacySession();
 }
 
 const BASE = (window.API_BASE || "").replace(/\/+$/, "");

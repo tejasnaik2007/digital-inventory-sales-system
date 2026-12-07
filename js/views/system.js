@@ -1,6 +1,6 @@
-import { api, download } from "../api.js?v=5";
-import { state, storeQuery } from "../state.js?v=5";
-import { esc, fieldHtml, money, mountCrud, openModal, paint, toast } from "../ui.js?v=5";
+import { api, download } from "../api.js?v=6";
+import { state, storeQuery } from "../state.js?v=6";
+import { esc, fieldHtml, money, mountCrud, openModal, paint, toast } from "../ui.js?v=6";
 
 export async function renderSystem(root, kind) {
   if (kind === "users") return usersPage(root);
