@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=7";
-import { state } from "./state.js?v=7";
+import { api } from "./api.js?v=8";
+import { state } from "./state.js?v=8";
 
 export function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({

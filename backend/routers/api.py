@@ -345,6 +345,23 @@ async def reset_password(payload: ResetIn, db=Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+DEMO_EMAIL = "admin@demo.com"
+
+
+@router.post("/auth/demo")
+async def demo_login(request: Request, db=Depends(get_db)):
+    """Sign in to the shared demo admin account without typing credentials."""
+    user = await db.query_one("SELECT * FROM users WHERE email = ?", (DEMO_EMAIL,))
+    if not user or not user["active"]:
+        raise HTTPException(status_code=404, detail="The demo account isn't available right now")
+    token = create_token(user, secret_key(request), hours=12)
+    try:
+        await log_activity(db, user["id"], "login", "session", user["id"], "Signed in with the demo account")
+    except Exception:
+        pass
+    return {"token": token, "user": public_user(user)}
+
+
 @router.post("/auth/logout")
 async def logout(user=Depends(current_user), db=Depends(get_db)):
     await log_activity(db, user["id"], "logout", "session", user["id"], "Signed out")

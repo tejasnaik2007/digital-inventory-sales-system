@@ -26,6 +26,7 @@ ALLOWED_HOSTS = {
     "digital-inventory-sales-system.pages.dev",
     "nexora-pos.indian-festivals.workers.dev",
     "digital-inventory-sales-system-h7x9.onrender.com",
+    "digital-inventory-sales-system.vercel.app",
     "localhost",
     "127.0.0.1",
 }

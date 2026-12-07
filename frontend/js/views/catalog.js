@@ -1,6 +1,6 @@
-import { api } from "../api.js?v=7";
-import { state } from "../state.js?v=7";
-import { badge, bindFormValidation, confirmBox, esc, fieldHtml, loadScript, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js?v=7";
+import { api } from "../api.js?v=8";
+import { state } from "../state.js?v=8";
+import { badge, bindFormValidation, confirmBox, esc, fieldHtml, loadScript, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js?v=8";
 
 export async function renderCatalog(root, kind, options = {}) {
   options = { isCurrent: () => true, ...options };
@@ -265,7 +265,7 @@ async function adjustmentPage(root) {
 }
 
 async function codePage(root, kind) {
-  const lib = kind === "qr" ? "vendor/qrcode.min.js?v=7" : "vendor/JsBarcode.all.min.js?v=7";
+  const lib = kind === "qr" ? "vendor/qrcode.min.js?v=8" : "vendor/JsBarcode.all.min.js?v=8";
   const [data] = await Promise.all([api("/api/products?page_size=200"), loadScript(lib)]);
   const preset = sessionStorage.getItem("nexora-code");
   paint(root, `
