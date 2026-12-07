@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="Illustrated product assortment">
+  <rect width="1600" height="1000" fill="#080D1B"/>
+  <g>
+    <rect x="180" y="180" width="360" height="280" rx="28" fill="#151F35"/>
+    <rect x="560" y="180" width="360" height="280" rx="28" fill="#151F35"/>
+    <rect x="940" y="180" width="480" height="280" rx="28" fill="#151F35"/>
+    <rect x="180" y="500" width="560" height="320" rx="28" fill="#151F35"/>
+    <rect x="780" y="500" width="640" height="320" rx="28" fill="#151F35"/>
+  </g>
+  <circle cx="360" cy="320" r="70" fill="#4F8CFF"/>
+  <rect x="650" y="250" width="180" height="140" rx="18" fill="#8B5CF6"/>
+  <rect x="1060" y="250" width="240" height="24" rx="8" fill="#22D3EE"/>
+  <rect x="1060" y="300" width="180" height="24" rx="8" fill="#4F8CFF"/>
+  <rect x="280" y="600" width="360" height="120" rx="20" fill="#10182B"/>
+  <rect x="900" y="600" width="400" height="24" rx="8" fill="#F8FAFC" opacity="0.8"/>
+  <rect x="900" y="650" width="280" height="24" rx="8" fill="#94A3B8" opacity="0.45"/>
+  <rect x="900" y="720" width="160" height="48" rx="14" fill="#4F8CFF"/>
+</svg>

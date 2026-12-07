@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="Illustrated analytics panels">
+  <rect width="1600" height="1000" fill="#10182B"/>
+  <rect x="120" y="140" width="1360" height="720" rx="32" fill="#080D1B"/>
+  <polyline points="200,640 360,560 520,590 700,420 880,460 1060,300 1240,340 1420,220" fill="none" stroke="#4F8CFF" stroke-width="8" stroke-linejoin="round"/>
+  <polyline points="200,700 360,680 520,620 700,640 880,520 1060,540 1240,430 1420,400" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linejoin="round"/>
+  <g fill="#8B5CF6">
+    <rect x="220" y="760" width="40" height="40" rx="6"/>
+    <rect x="300" y="720" width="40" height="80" rx="6"/>
+    <rect x="380" y="680" width="40" height="120" rx="6" fill="#4F8CFF"/>
+    <rect x="460" y="640" width="40" height="160" rx="6"/>
+    <rect x="540" y="600" width="40" height="200" rx="6" fill="#22D3EE"/>
+  </g>
+  <rect x="980" y="200" width="420" height="180" rx="20" fill="#151F35"/>
+  <rect x="1020" y="250" width="220" height="18" rx="6" fill="#F8FAFC" opacity="0.85"/>
+  <rect x="1020" y="290" width="140" height="18" rx="6" fill="#4F8CFF"/>
+</svg>

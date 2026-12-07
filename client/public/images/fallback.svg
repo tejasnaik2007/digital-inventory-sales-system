@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#10182B"/>
+      <stop offset="1" stop-color="#151F35"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <circle cx="900" cy="180" r="180" fill="#4F8CFF" opacity="0.18"/>
+  <circle cx="280" cy="620" r="220" fill="#8B5CF6" opacity="0.16"/>
+</svg>

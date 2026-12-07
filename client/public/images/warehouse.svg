@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="Illustrated warehouse aisles">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#10182B"/>
+      <stop offset="1" stop-color="#080D1B"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#22D3EE" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4F8CFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <polygon points="800,80 980,920 620,920" fill="url(#beam)"/>
+  <g fill="#151F35" stroke="#4F8CFF" stroke-opacity="0.35">
+    <rect x="180" y="280" width="220" height="520" rx="12"/>
+    <rect x="460" y="220" width="220" height="580" rx="12"/>
+    <rect x="920" y="220" width="220" height="580" rx="12"/>
+    <rect x="1200" y="280" width="220" height="520" rx="12"/>
+  </g>
+  <g fill="#8B5CF6" opacity="0.85">
+    <rect x="210" y="330" width="160" height="28" rx="6"/>
+    <rect x="210" y="390" width="160" height="28" rx="6"/>
+    <rect x="210" y="450" width="120" height="28" rx="6" fill="#22D3EE"/>
+    <rect x="490" y="270" width="160" height="28" rx="6"/>
+    <rect x="490" y="330" width="140" height="28" rx="6" fill="#4F8CFF"/>
+    <rect x="490" y="390" width="160" height="28" rx="6"/>
+    <rect x="950" y="270" width="160" height="28" rx="6" fill="#4F8CFF"/>
+    <rect x="950" y="330" width="120" height="28" rx="6"/>
+    <rect x="1230" y="330" width="160" height="28" rx="6"/>
+    <rect x="1230" y="390" width="160" height="28" rx="6" fill="#22D3EE"/>
+  </g>
+  <rect x="0" y="860" width="1600" height="140" fill="#0B1224"/>
+  <rect x="720" y="760" width="160" height="100" rx="10" fill="#4F8CFF"/>
+</svg>

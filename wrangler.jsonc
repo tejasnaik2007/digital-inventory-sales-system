@@ -1,28 +1,25 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "nexora-pos",
-  "main": "backend/worker.py",
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aurion-inventory",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-07",
-  "compatibility_flags": ["python_workers"],
-  "assets": {
-    "directory": "./frontend",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
-    "html_handling": "auto-trailing-slash"
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
   },
-  "triggers": { "crons": ["*/3 * * * *"] },
-  "vars": {
-    // Google OAuth client id for "Sign in with Google". Empty hides the button.
-    "GOOGLE_CLIENT_ID": "",
-    // Comma-separated emails that become admin the first time they sign in with Google.
-    "ADMIN_EMAILS": "tejasnaik674@gmail.com"
+  "assets": {
+    "directory": "./client/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "nexora-pos",
-      "database_id": "bedae9ec-f1ce-4dc3-a3ab-8d165d420318",
-      "migrations_dir": "database/migrations"
+      "database_name": "aurion-inventory-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
     }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "name": "nexora-pos",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 migrations apply nexora-pos --local",
+    "db:remote": "wrangler d1 migrations apply nexora-pos --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.54.0"
+  }
+}

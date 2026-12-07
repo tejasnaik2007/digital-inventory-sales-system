@@ -1,13 +1,22 @@
 {
-  "name": "nexora-pos",
+  "name": "aurion",
   "private": true,
+  "workspaces": ["server", "client", "worker"],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 migrations apply nexora-pos --local",
-    "db:remote": "wrangler d1 migrations apply nexora-pos --remote"
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w server",
+    "lint": "npm run lint -w server && npm run lint -w worker && npm run lint -w client",
+    "test": "npm run test -w server && npm run test -w worker && npm run test -w client",
+    "cf:dev": "npm run dev -w worker",
+    "cf:dry-run": "wrangler deploy --dry-run --outdir dist-worker",
+    "seed:admin": "npm run seed:admin -w server",
+    "seed:demo": "npm run seed:demo -w server",
+    "start": "npm run start -w server"
   },
   "devDependencies": {
-    "wrangler": "^4.54.0"
+    "concurrently": "^10.1.0"
   }
 }
