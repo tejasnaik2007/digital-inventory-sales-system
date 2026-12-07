@@ -16,7 +16,6 @@ data/*.db-journal
 .wrangler/
 dist-worker/
 .dev.vars
-.dev.vars
 python_modules/
 .venv-workers/
 .pytest_cache/
