@@ -261,8 +261,14 @@ async function renderRoute() {
   document.querySelectorAll(".nav-item").forEach((link) => {
     link.classList.toggle("active", link.getAttribute("href") === `#${path}`);
   });
+  paint(view, `<div class="skel-page" aria-busy="true">
+    <div class="skeleton" style="height:32px;width:42%;margin-bottom:16px"></div>
+    <div class="skeleton" style="height:120px;margin-bottom:14px"></div>
+    <div class="skeleton" style="height:220px"></div>
+  </div>`);
   await route.render(view);
 }
+
 
 async function boot() {
   try {

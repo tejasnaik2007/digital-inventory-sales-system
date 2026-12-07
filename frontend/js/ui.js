@@ -104,21 +104,29 @@ export function toast(message, type = "ok") {
   setTimeout(() => node.remove(), 3200);
 }
 
-export function openModal({ title, body, wide = false }) {
+export function openModal({ title, body, wide = false, footer = "" }) {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
   overlay.innerHTML = `
     <div class="modal ${wide ? "modal-wide" : ""}" role="dialog" aria-modal="true">
       <div class="modal-head"><h3>${title}</h3><button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="modal-body">${body}</div>
+      ${footer ? `<div class="modal-foot">${footer}</div>` : ""}
     </div>`;
   document.body.appendChild(overlay);
   if (window.lucide) window.lucide.createIcons({ icons: window.lucide.icons });
-  const close = () => overlay.remove();
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  function close() {
+    document.removeEventListener("keydown", onKey);
+    overlay.remove();
+  }
+  document.addEventListener("keydown", onKey);
   overlay.addEventListener("click", (event) => {
     if (event.target === overlay || event.target.closest("[data-close]")) close();
   });
-  return { overlay, close, body: overlay.querySelector(".modal-body") };
+  const first = overlay.querySelector(".modal-body input, .modal-body select, .modal-body textarea");
+  if (first) queueMicrotask(() => first.focus());
+  return { overlay, close, body: overlay.querySelector(".modal-body"), foot: overlay.querySelector(".modal-foot") };
 }
 
 export function confirmBox(message) {
@@ -132,20 +140,54 @@ export function confirmBox(message) {
   });
 }
 
+const loadedScripts = new Set();
+
+export function loadScript(src) {
+  if (loadedScripts.has(src) || document.querySelector(`script[src="${src}"]`)) {
+    loadedScripts.add(src);
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => { loadedScripts.add(src); resolve(); };
+    script.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(script);
+  });
+}
+
 export function fieldHtml(field, value = "") {
   const required = field.required ? "required" : "";
+  const extra = [
+    field.step != null ? `step="${esc(field.step)}"` : "",
+    field.min != null ? `min="${esc(field.min)}"` : "",
+    field.max != null ? `max="${esc(field.max)}"` : "",
+    field.placeholder ? `placeholder="${esc(field.placeholder)}"` : "",
+    field.inputmode ? `inputmode="${esc(field.inputmode)}"` : "",
+    field.disabled ? "disabled" : "",
+    field.title ? `title="${esc(field.title)}"` : "",
+    field.autocomplete ? `autocomplete="${esc(field.autocomplete)}"` : "",
+  ].filter(Boolean).join(" ");
+  const hint = field.hint ? `<em class="field-hint">${esc(field.hint)}</em>` : "";
   if (field.type === "select") {
     const options = (field.options || []).map((option) => {
       const selected = String(option.value) === String(value) ? "selected" : "";
       return `<option value="${esc(option.value)}" ${selected}>${esc(option.label)}</option>`;
     }).join("");
-    return `<label class="field ${field.wide ? "span-2" : ""}"><span>${esc(field.label)}</span><select name="${esc(field.name)}" ${required}>${options}</select></label>`;
+    return `<label class="field ${field.wide ? "span-2" : ""}"><span>${esc(field.label)}</span><select name="${esc(field.name)}" ${required} ${extra}>${options}</select>${hint}</label>`;
   }
   if (field.type === "textarea") {
-    return `<label class="field span-2"><span>${esc(field.label)}</span><textarea name="${esc(field.name)}">${esc(value)}</textarea></label>`;
+    return `<label class="field span-2"><span>${esc(field.label)}</span><textarea name="${esc(field.name)}" ${required} ${extra}>${esc(value)}</textarea>${hint}</label>`;
   }
   const type = field.type || "text";
-  return `<label class="field ${field.wide ? "span-2" : ""}"><span>${esc(field.label)}</span><input name="${esc(field.name)}" type="${type}" value="${esc(value)}" ${required} /></label>`;
+  return `<label class="field ${field.wide ? "span-2" : ""}"><span>${esc(field.label)}</span><input name="${esc(field.name)}" type="${type}" value="${esc(value)}" ${required} ${extra} />${hint}</label>`;
+}
+
+export function bindFormValidation(form) {
+  form.addEventListener("invalid", (event) => {
+    event.target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, true);
 }
 
 export async function mountCrud(root, config) {
@@ -200,14 +242,16 @@ export async function mountCrud(root, config) {
   function formModal(row) {
     const modal = openModal({
       title: row ? `Edit ${config.title}` : config.addLabel || `New ${config.title}`,
-      body: `<form class="form-grid">${config.fields.map((field) => {
+      body: `<form id="crud-form" class="form-grid">${config.fields.map((field) => {
         let current = row ? row[field.name] ?? "" : field.default ?? "";
         if (field.name === "active") current = row ? (row.active ? "true" : "false") : "true";
         return fieldHtml(field, current);
-      }).join("")}
-        <div class="modal-foot span-2"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`,
+      }).join("")}</form>`,
+      footer: `<button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit" form="crud-form">Save</button>`,
     });
-    modal.body.querySelector("form").addEventListener("submit", async (event) => {
+    const crudForm = modal.body.querySelector("form");
+    bindFormValidation(crudForm);
+    crudForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = new FormData(event.target);
       const body = {};

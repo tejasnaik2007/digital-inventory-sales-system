@@ -239,14 +239,26 @@ tr:hover td { background: rgba(255, 159, 67, 0.04); }
 .btn-sm { height: 32px; padding: 0 8px; font-size: 13px; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 
-.modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; z-index: 60; padding: 20px; }
-.modal { width: min(560px, 100%); background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); max-height: calc(100vh - 40px); overflow: auto; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; z-index: 60; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.modal { width: min(560px, 100%); max-height: min(calc(100vh - 24px), calc(100dvh - 24px)); background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
 .modal-wide { width: min(860px, 100%); }
-.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; }
+.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; flex: none; }
 .modal-head { border-bottom: 1px solid var(--line); }
 .modal-head h3 { margin: 0; }
-.modal-body { padding: 16px; }
-.modal-foot { border-top: 1px solid var(--line); }
+.modal-body { padding: 16px; overflow: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
+.modal-foot { border-top: 1px solid var(--line); background: var(--surface); padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.field-hint { font-style: normal; font-weight: 600; color: var(--muted); font-size: 12px; }
+.field select {
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2366708a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+  padding-right: 36px; cursor: pointer;
+}
+.field select:disabled { opacity: 0.65; cursor: default; }
+.field select:has(option[value='']:checked) { color: var(--muted); }
+.field select option { color: var(--ink); }
+.skeleton { background: linear-gradient(90deg, var(--bg) 25%, #eef1f7 50%, var(--bg) 75%); background-size: 200% 100%; animation: shimmer 1.2s ease-in-out infinite; border-radius: 12px; min-height: 18px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field { display: grid; gap: 6px; font-size: 13px; font-weight: 800; }
 .field.span-2 { grid-column: 1 / -1; }

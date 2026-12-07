@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 from datetime import date, datetime, timedelta
@@ -110,133 +111,176 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
     start, end = bounds["start"], bounds["end"]
     prev_start, prev_end = bounds["prev_start"], bounds["prev_end"]
 
-    async def sales_total(a, b):
-        return await _sum_between(
-            db,
-            "SELECT COALESCE(SUM(total), 0) FROM sales WHERE sold_at >= ? AND sold_at <= ?",
-            a,
-            b,
-            store_id,
-        )
-
-    async def sales_count(a, b):
-        return await _sum_between(
-            db,
-            "SELECT COUNT(*) FROM sales WHERE sold_at >= ? AND sold_at <= ?",
-            a,
-            b,
-            store_id,
-        )
-
-    async def sale_return_total(a, b):
-        extra, params = _store(store_id, "s.store_id")
-        return await scalar(
-            db,
-            "SELECT COALESCE(SUM(r.total), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id "
-            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-
-    async def purchase_total(a, b):
-        return await _sum_between(
-            db,
-            "SELECT COALESCE(SUM(total), 0) FROM purchases WHERE purchased_at >= ? AND purchased_at <= ?",
-            a,
-            b,
-            store_id,
-        )
-
-    async def purchase_return_total(a, b):
-        extra, params = _store(store_id, "p.store_id")
-        return await scalar(
-            db,
-            "SELECT COALESCE(SUM(r.total), 0) FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id "
-            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-
-    async def expense_total(a, b):
-        return await _sum_between(
-            db,
-            "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE spent_at >= ? AND spent_at <= ?",
-            a,
-            b,
-            store_id,
-        )
-
-    async def due_total(a, b):
-        return await _sum_between(
-            db,
-            "SELECT COALESCE(SUM(total - amount_paid), 0) FROM sales "
-            "WHERE status IN ('due', 'partial') AND sold_at >= ? AND sold_at <= ?",
-            a,
-            b,
-            store_id,
-        )
-
-    async def profit_total(a, b):
-        extra, params = _store(store_id, "s.store_id")
-        net = await scalar(
-            db,
-            "SELECT COALESCE(SUM(subtotal - discount_amount), 0) FROM sales s "
-            "WHERE sold_at >= ? AND sold_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-        cogs = await scalar(
-            db,
-            "SELECT COALESCE(SUM(si.cost * si.qty), 0) FROM sale_items si JOIN sales s ON s.id = si.sale_id "
-            "WHERE s.sold_at >= ? AND s.sold_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-        ret_net = await scalar(
-            db,
-            "SELECT COALESCE(SUM(r.subtotal), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id "
-            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-        ret_cogs = await scalar(
-            db,
-            "SELECT COALESCE(SUM(ri.cost * ri.qty), 0) FROM sale_return_items ri "
-            "JOIN sale_returns r ON r.id = ri.return_id JOIN sales s ON s.id = r.sale_id "
-            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + extra,
-            [day_start(a), day_end(b), *params],
-        )
-        return money(net - ret_net - (cogs - ret_cogs))
-
     def card(current, previous):
         return {"value": money(current), "change": pct_change(current, previous)}
 
-    sales_now, sales_prev = await sales_total(start, end), await sales_total(prev_start, prev_end)
-    sret_now, sret_prev = await sale_return_total(start, end), await sale_return_total(prev_start, prev_end)
-    pur_now, pur_prev = await purchase_total(start, end), await purchase_total(prev_start, prev_end)
-    pret_now, pret_prev = await purchase_return_total(start, end), await purchase_return_total(prev_start, prev_end)
-    profit_now, profit_prev = await profit_total(start, end), await profit_total(prev_start, prev_end)
-    due_now, due_prev = await due_total(start, end), await due_total(prev_start, prev_end)
-    exp_now, exp_prev = await expense_total(start, end), await expense_total(prev_start, prev_end)
-    orders_now = await sales_count(start, end)
-    orders_today = await sales_count(today, today)
+    extra, store_params = _store(store_id)
+    sales_extra, sales_params = _store(store_id, "s.store_id")
+    t0, t1 = day_start(start), day_end(end)
+    p0, p1 = day_start(prev_start), day_end(prev_end)
+    d0, d1 = day_start(today), day_end(today)
+    earliest, latest = p0, t1
 
-    chart = await _chart(db, bounds, store_id)
-    top = await _top_selling(db, start, end, prev_start, prev_end, store_id)
-    low = await db.query(
-        "SELECT id, name, sku, stock, min_stock FROM products "
-        "WHERE active = 1 AND min_stock > 0 AND stock <= min_stock "
-        "ORDER BY (stock / min_stock) ASC, stock ASC LIMIT 5"
+    async def sales_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN total ELSE 0 END), 0) AS sales_now, "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN total ELSE 0 END), 0) AS sales_prev, "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN 1 ELSE 0 END), 0) AS orders_now, "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN 1 ELSE 0 END), 0) AS orders_today, "
+            "COALESCE(SUM(CASE WHEN status IN ('due', 'partial') AND sold_at >= ? AND sold_at <= ? THEN total - amount_paid ELSE 0 END), 0) AS due_now, "
+            "COALESCE(SUM(CASE WHEN status IN ('due', 'partial') AND sold_at >= ? AND sold_at <= ? THEN total - amount_paid ELSE 0 END), 0) AS due_prev, "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN subtotal - discount_amount ELSE 0 END), 0) AS net_now, "
+            "COALESCE(SUM(CASE WHEN sold_at >= ? AND sold_at <= ? THEN subtotal - discount_amount ELSE 0 END), 0) AS net_prev "
+            "FROM sales WHERE sold_at >= ? AND sold_at <= ?" + extra,
+            [t0, t1, p0, p1, t0, t1, d0, d1, t0, t1, p0, p1, t0, t1, p0, p1, earliest, latest, *store_params],
+        )
+        return row or {}
+
+    async def purchase_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN purchased_at >= ? AND purchased_at <= ? THEN total ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN purchased_at >= ? AND purchased_at <= ? THEN total ELSE 0 END), 0) AS prev "
+            "FROM purchases WHERE purchased_at >= ? AND purchased_at <= ?" + extra,
+            [t0, t1, p0, p1, earliest, latest, *store_params],
+        )
+        return row or {}
+
+    async def expense_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN spent_at >= ? AND spent_at <= ? THEN amount ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN spent_at >= ? AND spent_at <= ? THEN amount ELSE 0 END), 0) AS prev "
+            "FROM expenses WHERE spent_at >= ? AND spent_at <= ?" + extra,
+            [t0, t1, p0, p1, earliest, latest, *store_params],
+        )
+        return row or {}
+
+    async def sale_return_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.total ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.total ELSE 0 END), 0) AS prev, "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.subtotal ELSE 0 END), 0) AS net_now, "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.subtotal ELSE 0 END), 0) AS net_prev "
+            "FROM sale_returns r JOIN sales s ON s.id = r.sale_id "
+            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + sales_extra,
+            [t0, t1, p0, p1, t0, t1, p0, p1, earliest, latest, *sales_params],
+        )
+        return row or {}
+
+    async def purchase_return_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.total ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN r.total ELSE 0 END), 0) AS prev "
+            "FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id "
+            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + _store(store_id, "p.store_id")[0],
+            [t0, t1, p0, p1, earliest, latest, *_store(store_id, "p.store_id")[1]],
+        )
+        return row or {}
+
+    async def cogs_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN s.sold_at >= ? AND s.sold_at <= ? THEN si.cost * si.qty ELSE 0 END), 0) AS prev "
+            "FROM sale_items si JOIN sales s ON s.id = si.sale_id "
+            "WHERE s.sold_at >= ? AND s.sold_at <= ?" + sales_extra,
+            [t0, t1, p0, p1, earliest, latest, *sales_params],
+        )
+        return row or {}
+
+    async def return_cogs_kpis():
+        row = await db.query_one(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN ri.cost * ri.qty ELSE 0 END), 0) AS now, "
+            "COALESCE(SUM(CASE WHEN r.returned_at >= ? AND r.returned_at <= ? THEN ri.cost * ri.qty ELSE 0 END), 0) AS prev "
+            "FROM sale_return_items ri "
+            "JOIN sale_returns r ON r.id = ri.return_id JOIN sales s ON s.id = r.sale_id "
+            "WHERE r.returned_at >= ? AND r.returned_at <= ?" + sales_extra,
+            [t0, t1, p0, p1, earliest, latest, *sales_params],
+        )
+        return row or {}
+
+    async def low_stock():
+        return await db.query(
+            "SELECT id, name, sku, stock, min_stock FROM products "
+            "WHERE active = 1 AND min_stock > 0 AND stock <= min_stock "
+            "ORDER BY (stock / min_stock) ASC, stock ASC LIMIT 5"
+        )
+
+    async def expired_rows():
+        return await db.query(
+            "SELECT id, name, sku, stock, expiry_date FROM products "
+            "WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date < ? ORDER BY expiry_date LIMIT 5",
+            (today.isoformat(),),
+        )
+
+    async def expiring_rows():
+        soon_day = (today + timedelta(days=30)).isoformat()
+        return await db.query(
+            "SELECT id, name, sku, stock, expiry_date FROM products "
+            "WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ? "
+            "ORDER BY expiry_date LIMIT 5",
+            (today.isoformat(), soon_day),
+        )
+
+    (
+        sales_row,
+        purchase_row,
+        expense_row,
+        sret_row,
+        pret_row,
+        cogs_row,
+        ret_cogs_row,
+        chart,
+        top,
+        low,
+        recent,
+        overview,
+        expired,
+        expiring,
+        suppliers,
+        customers,
+    ) = await asyncio.gather(
+        sales_kpis(),
+        purchase_kpis(),
+        expense_kpis(),
+        sale_return_kpis(),
+        purchase_return_kpis(),
+        cogs_kpis(),
+        return_cogs_kpis(),
+        _chart(db, bounds, store_id),
+        _top_selling(db, start, end, prev_start, prev_end, store_id),
+        low_stock(),
+        _recent_sales(db, store_id),
+        _customer_overview(db, start, end, prev_start, prev_end, store_id),
+        expired_rows(),
+        expiring_rows(),
+        scalar(db, "SELECT COUNT(*) FROM suppliers WHERE active = 1"),
+        scalar(db, "SELECT COUNT(*) FROM customers WHERE active = 1"),
     )
-    recent = await _recent_sales(db, store_id)
-    overview = await _customer_overview(db, start, end, prev_start, prev_end, store_id)
-    expired = await db.query(
-        "SELECT id, name, sku, stock, expiry_date FROM products "
-        "WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date < ? ORDER BY expiry_date LIMIT 5",
-        (today.isoformat(),),
+
+    sales_now, sales_prev = float(sales_row.get("sales_now") or 0), float(sales_row.get("sales_prev") or 0)
+    orders_now, orders_today = float(sales_row.get("orders_now") or 0), float(sales_row.get("orders_today") or 0)
+    due_now, due_prev = float(sales_row.get("due_now") or 0), float(sales_row.get("due_prev") or 0)
+    pur_now, pur_prev = float(purchase_row.get("now") or 0), float(purchase_row.get("prev") or 0)
+    exp_now, exp_prev = float(expense_row.get("now") or 0), float(expense_row.get("prev") or 0)
+    sret_now, sret_prev = float(sret_row.get("now") or 0), float(sret_row.get("prev") or 0)
+    pret_now, pret_prev = float(pret_row.get("now") or 0), float(pret_row.get("prev") or 0)
+    profit_now = money(
+        float(sales_row.get("net_now") or 0)
+        - float(sret_row.get("net_now") or 0)
+        - (float(cogs_row.get("now") or 0) - float(ret_cogs_row.get("now") or 0))
     )
-    soon_day = (today + timedelta(days=30)).isoformat()
-    expiring = await db.query(
-        "SELECT id, name, sku, stock, expiry_date FROM products "
-        "WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ? "
-        "ORDER BY expiry_date LIMIT 5",
-        (today.isoformat(), soon_day),
+    profit_prev = money(
+        float(sales_row.get("net_prev") or 0)
+        - float(sret_row.get("net_prev") or 0)
+        - (float(cogs_row.get("prev") or 0) - float(ret_cogs_row.get("prev") or 0))
     )
+
     notifications = []
     for item in low:
         notifications.append(
@@ -277,8 +321,8 @@ async def build_dashboard(db, range_key: str, store_id, today: date):
         },
         "chart": chart,
         "overall": {
-            "suppliers": int(await scalar(db, "SELECT COUNT(*) FROM suppliers WHERE active = 1")),
-            "customers": int(await scalar(db, "SELECT COUNT(*) FROM customers WHERE active = 1")),
+            "suppliers": int(suppliers),
+            "customers": int(customers),
             "orders": int(orders_now),
         },
         "customers_overview": overview,
@@ -310,15 +354,17 @@ async def _chart(db, bounds, store_id):
     key = bounds["key"]
     if key == "1d":
         extra, params = _store(store_id)
-        sales_rows = await db.query(
-            "SELECT substr(sold_at, 12, 2) AS h, COALESCE(SUM(total), 0) AS v FROM sales "
-            "WHERE sold_at >= ? AND sold_at <= ?" + extra + " GROUP BY substr(sold_at, 12, 2)",
-            [day_start(start), day_end(end), *params],
-        )
-        purchase_rows = await db.query(
-            "SELECT substr(purchased_at, 12, 2) AS h, COALESCE(SUM(total), 0) AS v FROM purchases "
-            "WHERE purchased_at >= ? AND purchased_at <= ?" + extra + " GROUP BY substr(purchased_at, 12, 2)",
-            [day_start(start), day_end(end), *params],
+        sales_rows, purchase_rows = await asyncio.gather(
+            db.query(
+                "SELECT substr(sold_at, 12, 2) AS h, COALESCE(SUM(total), 0) AS v FROM sales "
+                "WHERE sold_at >= ? AND sold_at <= ?" + extra + " GROUP BY substr(sold_at, 12, 2)",
+                [day_start(start), day_end(end), *params],
+            ),
+            db.query(
+                "SELECT substr(purchased_at, 12, 2) AS h, COALESCE(SUM(total), 0) AS v FROM purchases "
+                "WHERE purchased_at >= ? AND purchased_at <= ?" + extra + " GROUP BY substr(purchased_at, 12, 2)",
+                [day_start(start), day_end(end), *params],
+            ),
         )
         sales_map = {row["h"]: float(row["v"]) for row in sales_rows}
         purchase_map = {row["h"]: float(row["v"]) for row in purchase_rows}
@@ -334,8 +380,10 @@ async def _chart(db, bounds, store_id):
             purchase.append(money(purchase_map.get(key_h, 0)))
         return {"labels": labels, "sales": sales, "purchase": purchase}
 
-    sales_map = await _daily(db, "sales", "sold_at", "total", start, end, store_id)
-    purchase_map = await _daily(db, "purchases", "purchased_at", "total", start, end, store_id)
+    sales_map, purchase_map = await asyncio.gather(
+        _daily(db, "sales", "sold_at", "total", start, end, store_id),
+        _daily(db, "purchases", "purchased_at", "total", start, end, store_id),
+    )
     labels, sales, purchase = [], [], []
     if key in {"1w", "1m"}:
         day = start
@@ -385,14 +433,13 @@ async def _top_selling(db, start, end, prev_start, prev_end, store_id):
         )
         return rows
 
-    current = await pull(start, end)
-    previous_rows = await db.query(
+    current, previous_rows = await asyncio.gather(pull(start, end), db.query(
         "SELECT p.id, SUM(si.qty) AS qty FROM sale_items si JOIN sales s ON s.id = si.sale_id "
         "JOIN products p ON p.id = si.product_id WHERE s.sold_at >= ? AND s.sold_at <= ?"
         + extra
         + " GROUP BY p.id",
         [day_start(prev_start), day_end(prev_end), *params],
-    )
+    ))
     previous = {row["id"]: float(row["qty"]) for row in previous_rows}
     items = []
     for row in current:
@@ -415,11 +462,12 @@ async def _recent_sales(db, store_id):
     extra, params = _store(store_id, "s.store_id")
     rows = await db.query(
         "SELECT s.id, s.reference, s.total, s.sold_at, s.status, s.payment_method, "
-        "(SELECT p.name FROM sale_items si JOIN products p ON p.id = si.product_id "
-        " WHERE si.sale_id = s.id ORDER BY si.id LIMIT 1) AS product_name, "
-        "(SELECT c.name FROM sale_items si JOIN products p ON p.id = si.product_id "
-        " LEFT JOIN categories c ON c.id = p.category_id WHERE si.sale_id = s.id ORDER BY si.id LIMIT 1) AS category "
-        "FROM sales s WHERE 1 = 1" + extra + " ORDER BY s.sold_at DESC, s.id DESC LIMIT 5",
+        "MIN(p.name) AS product_name, MIN(c.name) AS category "
+        "FROM sales s "
+        "LEFT JOIN sale_items si ON si.sale_id = s.id "
+        "LEFT JOIN products p ON p.id = si.product_id "
+        "LEFT JOIN categories c ON c.id = p.category_id "
+        "WHERE 1 = 1" + extra + " GROUP BY s.id ORDER BY s.sold_at DESC, s.id DESC LIMIT 5",
         params,
     )
     return [dict(row) for row in rows]

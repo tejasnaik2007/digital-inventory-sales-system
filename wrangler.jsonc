@@ -10,6 +10,7 @@
     "run_worker_first": ["/api/*"],
     "html_handling": "auto-trailing-slash"
   },
+  "triggers": { "crons": ["*/3 * * * *"] },
   "vars": {
     // Google OAuth client id for "Sign in with Google". Empty hides the button.
     "GOOGLE_CLIENT_ID": "",

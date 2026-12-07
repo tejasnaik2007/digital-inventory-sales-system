@@ -13,6 +13,19 @@ export function clearToken() {
 }
 
 const BASE = (window.API_BASE || "").replace(/\/+$/, "");
+const LOOKUP_CACHE = new Map();
+const LOOKUP_PATHS = ["/api/categories", "/api/brands", "/api/units", "/api/stores", "/api/auth/config"];
+
+export function invalidateApiCache() {
+  LOOKUP_CACHE.clear();
+}
+
+function lookupKey(method, path) {
+  if (method !== "GET") return "";
+  const bare = path.split("?")[0];
+  return LOOKUP_PATHS.includes(bare) ? path : "";
+}
+
 const LOGIN_PAGE = "login.html";
 
 export function goToLogin() {
@@ -29,6 +42,8 @@ export async function api(path, { method = "GET", body } = {}) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
+  const cached = lookupKey(method, path);
+  if (cached && LOOKUP_CACHE.has(cached)) return LOOKUP_CACHE.get(cached);
   const response = await fetch(BASE + path, { method, headers, body: payload });
   const text = await response.text();
   let data = null;
@@ -49,6 +64,8 @@ export async function api(path, { method = "GET", body } = {}) {
     error.status = response.status;
     throw error;
   }
+  if (cached) LOOKUP_CACHE.set(cached, data);
+  if (method !== "GET") invalidateApiCache();
   return data;
 }
 

@@ -17,4 +17,15 @@ if "backend" not in sys.modules:
 from backend.main import app  # noqa: E402
 from workers import asgi  # noqa: E402
 
-Default = asgi.entrypoint(app)
+_Base = asgi.entrypoint(app)
+
+
+class Default(_Base):
+    """Same ASGI app, plus a cron tick that keeps the isolate and D1 warm."""
+
+    async def scheduled(self, controller, env, ctx):
+        try:
+            if getattr(env, "DB", None) is not None:
+                await env.DB.prepare("SELECT 1").first()
+        except Exception:
+            pass

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { state } from "../state.js";
-import { badge, confirmBox, esc, fieldHtml, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js";
+import { badge, bindFormValidation, confirmBox, esc, fieldHtml, loadScript, money, mountCrud, openModal, paint, printHtml, qty, thumb, toast } from "../ui.js";
 
 export async function renderCatalog(root, kind, options = {}) {
   if (kind === "products" || kind === "low" || kind === "expired" || kind === "stock") return productPage(root, kind, options);
@@ -30,8 +30,10 @@ async function productPage(root, kind, options) {
     const statusQuery = kind === "expired" ? (tab === "soon" ? "expiring" : "expired") : status;
     const params = new URLSearchParams({ page: String(page), page_size: "12", q: query, status: statusQuery });
     if (category) params.set("category_id", category);
-    const data = await api(`/api/products?${params.toString()}`);
-    const categories = await api("/api/categories");
+    const [data, categories] = await Promise.all([
+      api(`/api/products?${params.toString()}`),
+      api("/api/categories"),
+    ]);
     paint(root, `
       <div class="page-head">
         <div><h1 class="page-title">${titles[kind][0]}</h1><p class="page-sub">${titles[kind][1]}</p></div>
@@ -97,40 +99,66 @@ async function productPage(root, kind, options) {
 
 async function productForm(product, refresh) {
   const [categories, brands, units] = await Promise.all([api("/api/categories"), api("/api/brands"), api("/api/units")]);
-  const subs = categories.items.flatMap((category) => (category.subcategories || []).map((sub) => ({ ...sub, category: category.name })));
+  const categoryItems = categories.items || [];
+  const brandItems = brands.items || [];
+  const unitItems = units.items || [];
+  const allSubs = categoryItems.flatMap((category) =>
+    (category.subcategories || []).map((sub) => ({ ...sub, category_id: category.id }))
+  );
+  const selectOptions = (items, placeholder) => [{ value: "", label: placeholder }, ...items.map((item) => ({ value: item.id, label: item.name }))];
   const modal = openModal({
     title: product ? "Edit product" : "New product",
     wide: true,
-    body: `<form class="form-grid">
-      ${fieldHtml({ name: "name", label: "Name", required: true, wide: true }, product?.name)}
-      ${fieldHtml({ name: "sku", label: "SKU" }, product?.sku)}
-      ${fieldHtml({ name: "barcode", label: "Barcode" }, product?.barcode)}
-      ${fieldHtml({ name: "category_id", label: "Category", type: "select", options: [{ value: "", label: "None" }, ...categories.items.map((item) => ({ value: item.id, label: item.name }))] }, product?.category_id || "")}
-      ${fieldHtml({ name: "subcategory_id", label: "Subcategory", type: "select", options: [{ value: "", label: "None" }, ...subs.map((item) => ({ value: item.id, label: `${item.category} · ${item.name}` }))] }, product?.subcategory_id || "")}
-      ${fieldHtml({ name: "brand_id", label: "Brand", type: "select", options: [{ value: "", label: "None" }, ...brands.items.map((item) => ({ value: item.id, label: item.name }))] }, product?.brand_id || "")}
-      ${fieldHtml({ name: "unit_id", label: "Unit", type: "select", options: [{ value: "", label: "None" }, ...units.items.map((item) => ({ value: item.id, label: item.name }))] }, product?.unit_id || "")}
-      ${fieldHtml({ name: "price", label: "Selling price", type: "number", required: true }, product?.price ?? "")}
-      ${fieldHtml({ name: "cost", label: "Cost", type: "number", required: true }, product?.cost ?? "")}
-      ${fieldHtml({ name: "stock", label: "On-hand stock", type: "number" }, product?.stock ?? 0)}
-      ${fieldHtml({ name: "min_stock", label: "Minimum stock", type: "number" }, product?.min_stock ?? 0)}
-      ${fieldHtml({ name: "expiry_date", label: "Expiry date", type: "date" }, product?.expiry_date || "")}
-      ${fieldHtml({ name: "description", label: "Description", type: "textarea" }, product?.description || "")}
-      <div class="modal-foot span-2"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save product</button></div>
+    body: `<form id="product-form" class="form-grid">
+      ${fieldHtml({ name: "name", label: "Name", required: true, wide: true, placeholder: "Product name", autocomplete: "off" }, product?.name)}
+      ${fieldHtml({ name: "sku", label: "SKU", placeholder: "Leave blank to auto-assign" }, product?.sku)}
+      ${fieldHtml({ name: "barcode", label: "Barcode", placeholder: "Leave blank to use the SKU" }, product?.barcode)}
+      ${fieldHtml({ name: "category_id", label: "Category", type: "select", options: selectOptions(categoryItems, "Select category") }, product?.category_id || "")}
+      ${fieldHtml({ name: "subcategory_id", label: "Subcategory", type: "select", options: [{ value: "", label: "Choose a category first" }], disabled: !product?.category_id }, product?.subcategory_id || "")}
+      ${fieldHtml({ name: "brand_id", label: "Brand", type: "select", options: selectOptions(brandItems, "Select brand") }, product?.brand_id || "")}
+      ${fieldHtml({ name: "unit_id", label: "Unit", type: "select", options: selectOptions(unitItems, "Select unit") }, product?.unit_id || "")}
+      ${fieldHtml({ name: "price", label: "Selling price (₹)", type: "number", required: true, step: "0.01", min: "0", inputmode: "decimal", placeholder: "0.00" }, product?.price ?? "")}
+      ${fieldHtml({ name: "cost", label: "Cost (₹)", type: "number", required: true, step: "0.01", min: "0", inputmode: "decimal", placeholder: "0.00" }, product?.cost ?? "")}
+      ${fieldHtml({ name: "stock", label: "On-hand stock", type: "number", step: "0.01", min: "0", inputmode: "decimal" }, product?.stock ?? 0)}
+      ${fieldHtml({ name: "min_stock", label: "Minimum stock", type: "number", step: "0.01", min: "0", inputmode: "decimal" }, product?.min_stock ?? 0)}
+      ${fieldHtml({ name: "expiry_date", label: "Expiry date", type: "date", hint: "Optional. The calendar shows your local format; the date is stored as YYYY-MM-DD." }, product?.expiry_date || "")}
+      ${fieldHtml({ name: "description", label: "Description", type: "textarea", placeholder: "Notes for the shelf or receipt" }, product?.description || "")}
     </form>`,
+    footer: `<button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit" form="product-form">Save product</button>`,
   });
-  modal.body.querySelector("form").addEventListener("submit", async (event) => {
+  const form = modal.body.querySelector("#product-form");
+  const categorySelect = form.querySelector("[name=category_id]");
+  const subSelect = form.querySelector("[name=subcategory_id]");
+
+  function fillSubs(categoryId, selectedId) {
+    const cid = categoryId ? Number(categoryId) : 0;
+    const list = cid ? allSubs.filter((sub) => Number(sub.category_id) === cid) : [];
+    const placeholder = cid ? (list.length ? "Select subcategory" : "No subcategories") : "Choose a category first";
+    subSelect.innerHTML = `<option value="">${placeholder}</option>` + list.map((sub) =>
+      `<option value="${sub.id}" ${String(sub.id) === String(selectedId) ? "selected" : ""}>${esc(sub.name)}</option>`
+    ).join("");
+    subSelect.disabled = !cid;
+  }
+  fillSubs(product?.category_id || "", product?.subcategory_id || "");
+  categorySelect.addEventListener("change", () => fillSubs(categorySelect.value, ""));
+
+  bindFormValidation(form);
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const form = new FormData(event.target);
-    const body = Object.fromEntries(form.entries());
+    const data = new FormData(form);
+    const body = Object.fromEntries(data.entries());
     ["category_id", "subcategory_id", "brand_id", "unit_id"].forEach((key) => { body[key] = body[key] ? Number(body[key]) : null; });
     ["price", "cost", "stock", "min_stock"].forEach((key) => { body[key] = Number(body[key] || 0); });
     body.expiry_date = body.expiry_date || null;
+    const saveBtn = modal.overlay.querySelector("[type=submit][form=product-form]");
+    if (saveBtn) saveBtn.disabled = true;
     try {
       await api(product ? `/api/products/${product.id}` : "/api/products", { method: product ? "PUT" : "POST", body });
       toast(product ? "Product updated" : "Product added");
       modal.close();
       refresh();
     } catch (error) { toast(error.message, "error"); }
+    finally { if (saveBtn) saveBtn.disabled = false; }
   });
 }
 
@@ -160,8 +188,14 @@ async function categoryPage(root) {
 }
 
 function simpleForm(title, fields, onSave) {
-  const modal = openModal({ title, body: `<form class="form-grid">${fields.map((field) => fieldHtml(field)).join("")}<div class="modal-foot span-2"><button class="btn btn-primary" type="submit">Save</button></div></form>` });
-  modal.body.querySelector("form").onsubmit = async (event) => {
+  const modal = openModal({
+    title,
+    body: `<form id="simple-form" class="form-grid">${fields.map((field) => fieldHtml(field)).join("")}</form>`,
+    footer: `<button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit" form="simple-form">Save</button>`,
+  });
+  const simple = modal.body.querySelector("form");
+  bindFormValidation(simple);
+  simple.onsubmit = async (event) => {
     event.preventDefault();
     try {
       await onSave(Object.fromEntries(new FormData(event.target).entries()));
@@ -212,7 +246,8 @@ async function adjustmentPage(root) {
 }
 
 async function codePage(root, kind) {
-  const data = await api("/api/products?page_size=200");
+  const lib = kind === "qr" ? "vendor/qrcode.min.js?v=3" : "vendor/JsBarcode.all.min.js?v=3";
+  const [data] = await Promise.all([api("/api/products?page_size=200"), loadScript(lib)]);
   const preset = sessionStorage.getItem("nexora-code");
   paint(root, `
     <div class="page-head"><div><h1 class="page-title">${kind === "qr" ? "Print QR Code" : "Print Barcode"}</h1>

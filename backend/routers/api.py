@@ -24,7 +24,7 @@ from backend.services import (
     scalar,
     visible_product,
 )
-from backend.utils import clean_email, day_end, day_start, like, money, now_str, page_window, parse_day, today_str
+from backend.utils import clean_email, day_end, day_start, format_inr, like, money, now_str, page_window, parse_day, today_str
 
 router = APIRouter(prefix="/api")
 MANAGERS = ("admin", "manager")
@@ -361,7 +361,7 @@ async def search(q: str = "", user=Depends(current_user), db=Depends(get_db)):
         (pattern,),
     ):
         results.append(
-            {"type": "sale", "id": row["id"], "title": row["reference"], "subtitle": f"${float(row['total']):,.2f}"}
+            {"type": "sale", "id": row["id"], "title": row["reference"], "subtitle": f"₹{format_inr(row['total'])}"}
         )
     return {"results": results}
 
