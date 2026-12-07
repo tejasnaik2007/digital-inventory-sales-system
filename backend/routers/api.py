@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from backend import cache
+from backend import password_reset
 from backend.google_auth import GoogleAuthError, admin_emails, google_client_id, verify_google_credential
 from backend.deps import current_user, get_db, require_roles, secret_key
 from backend.security import create_token, hash_password, verify_password
@@ -294,6 +295,54 @@ async def register(payload: RegisterIn, request: Request, db=Depends(get_db)):
     await log_activity(db, user_id, "register", "user", user_id, "Created a cashier account")
     token = create_token(user, secret_key(request), hours=12)
     return {"token": token, "user": public_user(user)}
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    origin: str = Field(default="", max_length=300)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    password: str
+
+
+@router.post("/auth/forgot")
+async def forgot_password(payload: ForgotIn, request: Request, db=Depends(get_db)):
+    try:
+        email = clean_email(payload.email)
+    except ValueError:
+        # Same answer for malformed emails, so nothing is revealed.
+        return {"ok": True, "message": password_reset.GENERIC_MESSAGE}
+    return await password_reset.request_reset(db, request, email, payload.origin)
+
+
+@router.get("/auth/reset/check")
+async def check_reset_token(token: str = "", db=Depends(get_db)):
+    """Lets reset.html show 'expired' before the user types a new password."""
+    try:
+        row = await db.query_one(
+            "SELECT expires_at, used_at FROM password_resets WHERE token_hash = ?",
+            (password_reset.hash_token(token.strip()),),
+        )
+    except Exception:
+        return {"valid": False, "reason": "unavailable"}
+    if not token or not row:
+        return {"valid": False, "reason": "invalid"}
+    if row["used_at"]:
+        return {"valid": False, "reason": "used"}
+    if str(row["expires_at"]) < now_str():
+        return {"valid": False, "reason": "expired"}
+    return {"valid": True}
+
+
+@router.post("/auth/reset")
+async def reset_password(payload: ResetIn, db=Depends(get_db)):
+    check_password(payload.password)
+    try:
+        return await password_reset.reset_password(db, payload.token, payload.password)
+    except password_reset.ResetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/auth/logout")
@@ -1300,6 +1349,7 @@ async def update_user(user_id: int, payload: UserIn, user=Depends(require_roles(
     if payload.password:
         check_password(payload.password)
         await db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (await hash_password(payload.password), user_id))
+        await password_reset.bump_session_version(db, user_id)
     await log_activity(db, user["id"], "update", "user", user_id, f"Updated {payload.name.strip()}")
     return await db.query_one("SELECT id, name, email, role, phone, active, created_at FROM users WHERE id = ?", (user_id,))
 

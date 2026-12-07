@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
     active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     auth_provider TEXT NOT NULL DEFAULT 'password',
-    google_sub TEXT
+    google_sub TEXT,
+    session_version INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS stores (
@@ -246,3 +247,16 @@ CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id);
 CREATE INDEX IF NOT EXISTS idx_sales_status_sold ON sales(status, sold_at);
 CREATE INDEX IF NOT EXISTS idx_sale_items_cover ON sale_items(sale_id, product_id, qty, cost, total);
 CREATE INDEX IF NOT EXISTS idx_sale_return_items_return ON sale_return_items(return_id);
+
+-- Forgot password: one-time reset links (only the SHA-256 hash of the token is stored).
+CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    request_ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_password_resets_ip ON password_resets(request_ip, created_at);

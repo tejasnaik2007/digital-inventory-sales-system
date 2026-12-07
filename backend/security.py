@@ -65,12 +65,13 @@ def _b64decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + pad)
 
 
-def create_token(user: dict, secret: str, hours: int = 12) -> str:
+def create_token(user: dict, secret: str, hours: int = 12, session_version: int | None = None) -> str:
     header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = {
         "sub": int(user["id"]),
         "role": user["role"],
         "exp": int(time.time()) + hours * 3600,
+        "sv": int(session_version if session_version is not None else (user.get("session_version") or 0)),
     }
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     signature = _b64(hmac.new(secret.encode(), f"{header}.{body}".encode(), hashlib.sha256).digest())

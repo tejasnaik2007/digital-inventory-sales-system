@@ -1,4 +1,4 @@
-import { api, getToken, setToken } from "./api.js?v=6";
+import { api, getToken, setToken } from "./api.js?v=7";
 
 if (getToken()) location.replace("./");
 
@@ -20,12 +20,6 @@ document.querySelector("#switch-btn").addEventListener("click", () => {
   document.querySelector("#switch-copy").textContent = register ? "Already on the team?" : "New cashier?";
   document.querySelector("#switch-btn").textContent = register ? "Sign in" : "Create an account";
   errorBox.hidden = true;
-});
-
-document.querySelector("#fill-demo").addEventListener("click", () => {
-  form.email.value = "admin@demo.com";
-  form.password.value = "Admin@123";
-  form.email.focus();
 });
 
 form.addEventListener("submit", async (event) => {
@@ -99,3 +93,57 @@ async function setupGoogle() {
   document.querySelector("#google-block").hidden = false;
 }
 setupGoogle();
+
+// ---- Forgot password ----
+const forgotForm = document.querySelector("#forgot-form");
+const forgotError = document.querySelector("#forgot-error");
+const forgotSuccess = document.querySelector("#forgot-success");
+
+function showForgot(show) {
+  form.hidden = show;
+  forgotForm.hidden = !show;
+  forgotError.hidden = true;
+  forgotSuccess.hidden = true;
+  if (show) {
+    forgotForm.email.value = form.email.value.trim();
+    forgotForm.email.focus();
+  }
+}
+
+document.querySelector("#forgot-link").addEventListener("click", () => showForgot(true));
+document.querySelector("#forgot-back").addEventListener("click", () => showForgot(false));
+
+forgotForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  forgotError.hidden = true;
+  forgotSuccess.hidden = true;
+  const email = forgotForm.email.value.trim();
+  if (!email || !email.includes("@")) {
+    forgotError.textContent = "Enter the email you use to sign in.";
+    forgotError.hidden = false;
+    return;
+  }
+  const button = document.querySelector("#forgot-submit");
+  button.disabled = true;
+  try {
+    const result = await api("/api/auth/forgot", {
+      method: "POST",
+      body: { email, origin: location.origin + location.pathname.replace(/\/[^/]*$/, "") },
+    });
+    forgotSuccess.textContent = result.message;
+    forgotSuccess.hidden = false;
+  } catch (error) {
+    forgotError.textContent = error.message;
+    forgotError.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Returned from reset.html after a successful password change.
+if (new URLSearchParams(location.search).get("reset") === "success") {
+  const notice = document.querySelector("#form-notice");
+  notice.textContent = "Your password has been changed. Sign in with your new password.";
+  notice.hidden = false;
+  history.replaceState(null, "", location.pathname);
+}

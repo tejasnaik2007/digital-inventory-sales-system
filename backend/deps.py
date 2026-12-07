@@ -6,7 +6,7 @@ import os
 
 from fastapi import Depends, HTTPException, Request
 
-from backend.db import D1Database, SqliteDatabase
+from backend.db import D1Database, SqliteDatabase, optional_columns
 from backend.security import read_token
 
 
@@ -51,10 +51,19 @@ async def current_user(request: Request, db=Depends(get_db)):
     payload = read_token(token, secret_key(request))
     if not payload:
         raise HTTPException(status_code=401, detail="Your session expired. Sign in again.")
-    user = await db.query_one(
-        "SELECT id, name, email, role, phone, active, created_at FROM users WHERE id = ?",
-        (int(payload["sub"]),),
-    )
+    if "session_version" in await optional_columns(db):
+        user = await db.query_one(
+            "SELECT id, name, email, role, phone, active, created_at, session_version FROM users WHERE id = ?",
+            (int(payload["sub"]),),
+        )
+        # A password reset or an admin password change bumps session_version and signs out older tokens.
+        if user and int(payload.get("sv", 0) or 0) != int(user.get("session_version") or 0):
+            raise HTTPException(status_code=401, detail="Your session ended. Sign in again.")
+    else:
+        user = await db.query_one(
+            "SELECT id, name, email, role, phone, active, created_at FROM users WHERE id = ?",
+            (int(payload["sub"]),),
+        )
     if not user or not user["active"]:
         raise HTTPException(status_code=401, detail="This account is not active")
     return user

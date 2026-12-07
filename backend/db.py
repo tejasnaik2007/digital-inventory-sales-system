@@ -44,6 +44,21 @@ def _split_sql(script: str) -> list[str]:
     return parts
 
 
+PASSWORD_RESETS_SQL = """
+CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    request_ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_password_resets_ip ON password_resets(request_ip, created_at);
+"""
+
+
 def init_sqlite() -> None:
     """Create tables and load demo data the first time the local file is empty."""
     path = sqlite_path()
@@ -58,6 +73,9 @@ def init_sqlite() -> None:
     if "google_sub" not in columns:
         conn.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL")
+    if "session_version" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+    conn.executescript(PASSWORD_RESETS_SQL)
     count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
     if count == 0 and SEED_PATH.exists():
         conn.executescript(SEED_PATH.read_text())
@@ -67,6 +85,23 @@ def init_sqlite() -> None:
 
 def _is_write(sql: str) -> bool:
     return sql.lstrip()[:6].upper() in ("INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "ALTER ", "DROP T")
+
+
+_OPTIONAL_COLUMNS: set[str] = set()
+
+
+async def optional_columns(db) -> set[str]:
+    """Which optional users columns exist. Lets the app run before migration 0006 is applied."""
+    if not _OPTIONAL_COLUMNS:
+        try:
+            rows = await db.query("PRAGMA table_info(users)")
+            names = {row.get("name") for row in rows}
+            if "session_version" in names:
+                _OPTIONAL_COLUMNS.add("session_version")
+            _OPTIONAL_COLUMNS.add("checked")
+        except Exception:
+            pass
+    return _OPTIONAL_COLUMNS
 
 
 def to_py(value):
